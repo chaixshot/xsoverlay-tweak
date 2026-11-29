@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -12,6 +13,8 @@ namespace xsoverlay_tweak.Patches.Keyboard
     internal class LoadLayoutKeyboard
     {
         private static bool fristLoad = true;
+
+        private static readonly Action<Unity_Overlay> UpdateOpts = AccessTools.MethodDelegate<Action<Unity_Overlay>>(AccessTools.Method(typeof(Unity_Overlay), "UpdateOpts"));
 
         [HarmonyPatch(typeof(LayoutHandler), "SaveLayout", [])]
         [HarmonyPostfix]
@@ -75,16 +78,32 @@ namespace xsoverlay_tweak.Patches.Keyboard
                 if (fristLoad)
                     await Task.Delay(200);
 
+                Vector3? posVector = null;
                 if (keyboardData["position"] is JArray pos && pos.Count == 3)
-                    keyboard.transform.localPosition = new Vector3((float)pos[0], (float)pos[1], (float)pos[2]);
+                {
+                    posVector = new Vector3((float)pos[0], (float)pos[1], (float)pos[2]);
+                    keyboard.transform.localPosition = posVector.Value;
+                }
 
+                Quaternion? rotQuaternion = null;
                 if (keyboardData["rotation"] is JArray rot && rot.Count == 4)
-                    keyboard.transform.localRotation = new Quaternion((float)rot[0], (float)rot[1], (float)rot[2], (float)rot[3]);
+                {
+                    rotQuaternion = new Quaternion((float)rot[0], (float)rot[1], (float)rot[2], (float)rot[3]);
+                    keyboard.transform.localRotation = rotQuaternion.Value;
+                }
 
                 if (keyboardData["widthInMeters"] != null)
                 {
-                    keyboard.widthInMeters = (float)keyboardData["widthInMeters"];
-                    keyboard.overlay.overlayWidthInMeters = (float)keyboardData["widthInMeters"];
+                    OVR_SpawnDespawnOverlay spawnDespawn = overlayManager.Keyboard?.GetComponent<OVR_SpawnDespawnOverlay>();
+                    float width = (float)keyboardData["widthInMeters"];
+
+                    keyboard.widthInMeters = width;
+                    keyboard.savedWidthInMeters = width;
+                    keyboard.LayoutWidthInMeters = width;
+                    keyboard.overlay?.overlayWidthInMeters = width;
+                    spawnDespawn?.ApplyRestingScale(width);
+
+                    UpdateOpts(keyboard);
                 }
 
                 if (keyboardData["isPinned"] != null)
