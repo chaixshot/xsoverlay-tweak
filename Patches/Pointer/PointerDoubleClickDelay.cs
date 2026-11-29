@@ -7,7 +7,7 @@ namespace xsoverlay_tweak.Patches.Pointer
     [HarmonyPatch(typeof(Raycaster))]
     internal class PointerDoubleClickDelay
     {
-        [HarmonyPatch("SearchForOverlays")]
+        [HarmonyPatch("SetVisualCursorTransform")]
         [HarmonyPrefix]
         public static bool BlockPointerMovement(Raycaster __instance, ref MouseInputDevice ___InputDevice)
         {
