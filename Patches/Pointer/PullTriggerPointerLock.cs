@@ -105,12 +105,10 @@ namespace xsoverlay_tweak.Patches.Pointer
             if (EventBridge.IsOverlayKeyboard(hovering)) return;
 
             float axisValue = GetTriggerAxis(__instance);
-            Data.IsDown = ___PressTargetDownSent || holdingTouch || ___IsWebViewTouchEventDown;
+            Data.IsDown = axisValue >= XConfig.PullTriggerClickThreshold.Value || holdingTouch || ___IsWebViewTouchEventDown;
 
             if (IsSmoothMode())
             {
-                Data.IsDown = Data.IsDown || axisValue >= XConfig.PullTriggerClickThreshold.Value;
-
                 if (axisValue > 0f) // Start Pull
                 {
                     if (Data.IsReleasing && Data.ReleaseingCoroutine != null)
@@ -153,15 +151,11 @@ namespace xsoverlay_tweak.Patches.Pointer
                     Data.IsReleasing = false;
                     Data.IsLocking = true;
                 }
-                else if (Data.IsLocking && !Data.IsReleasing) // Releasing Pull
+                else if (Data.IsLocking && !Data.IsReleasing && !Data.IsDown) // Releasing Pull
                 {
-                    if (!Data.IsDown)
-                    {
-                        AdvancedHaptics.Rumble(__instance.HapticDeviceName == Raycaster.HapticDevice.Left, 0.001f, 40f, XConfig.PullTriggerPointerLockHaptic.Value / 100f);
-                        ClearClickFreeze(___InputDevice);
-                    }
+                    AdvancedHaptics.Rumble(__instance.HapticDeviceName == Raycaster.HapticDevice.Left, 0.001f, 40f, XConfig.PullTriggerPointerLockHaptic.Value / 100f);
+                    ClearClickFreeze(___InputDevice);
 
-                    Data.IsDown = false;
                     Data.IsReleasing = true;
                     Data.ReleaseingCoroutine = __instance.StartCoroutine(ReleaseingDelay(__instance));
                 }
@@ -271,7 +265,6 @@ namespace xsoverlay_tweak.Patches.Pointer
 
                 Data.IsLocking = false;
                 Data.IsReleasing = false;
-                Data.IsDown = false;
                 Data.WasSmooth = false;
                 Data.WasClicked = false;
                 Data.WasLocked = false;
