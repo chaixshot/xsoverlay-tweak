@@ -134,7 +134,7 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
                         direction = getSmoothDirection(___PointerSmoothingFilter);
                     }
 
-                    if (PointerDoubleClickDelay.IsEnable() && (___InputDevice.ClickFreezeActive || PullTriggerPointerLock.ShouldLockPointer(__instance))) // PointerDoubleClickDelay lock RayHitPoint in place
+                    if (PointerDoubleClickDelay.IsEnable() && (___InputDevice.ClickFreezeActive)) // PointerDoubleClickDelay lock RayHitPoint in place
                     {
                         hitPoint = Data.RayHitPoint_last;
                         direction = -(position - hitPoint).normalized;
