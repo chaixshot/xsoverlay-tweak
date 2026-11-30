@@ -16,11 +16,10 @@
 
 ### 🖱️ Cursor
 - **Always Hide**: Forcefully hides the system Windows Cursor in Desktop and Window Capture Overlay.
-- **Always Update**: Reduces Windows Cursor latency by sending the position from the Pointer before the desktop frame is captured. Without this, the Windows Cursor often appears to lag one frame behind the Pointer position.
 - **Cursor Moving Interaction**: Fix where Windows cursor movement events fail to interact with elements. For example, hovering the cursor over the Windows taskbar displays a thumbnail preview, or dragging to move the system tray icon.
+- **Cursor Single Click**: Fix where Windows cursor movement events fail to interact with elements. For example, hovering the cursor over the Windows taskbar displays a thumbnail preview, or dragging to move the system tray icon.
 - **Double Click Confirm**: Ensures that a Double Click is reliable and precise, using Double Click Delay from XSOverlay settings and Windows Double-click speed setting.
 - **Handle Scrolling**: Support horizontal scrolling and control scroll speed with the thumbstick axis value.
-- **Mouse Smoothing**: Adjusts the level of smoothing applied to the Windows Cursor within Capture Overlay.
 - **Windows Cursor Pointer**: Hides the Capture Overlay Cursor and uses the Windows Cursor image as the Pointer to mimic the SteamVR Dashboard.
   - **Animated**: always updates the cursor texture, which might impact performance.
 - **Pull Trigger Click Threshold**: The Trigger pull threshold required to trigger a Left Click.
@@ -33,6 +32,7 @@
 - **Inactive Opacity**: Sets the opacity level for the inactive hand's Pointer.
 - **Double Click Delay**: Applies the Double Click Delay from XSOverlay settings to the physical Pointer itself, not just the cursor.
 - **Scale Multiplier**: Multiplier for the Pointer scale relative to the global XSOverlay setting.
+- **Stop Pointer Smooth**: Disables pointer smoothing for specific overlay types.
 - **Pull Trigger Pointer Lock/Smooth**: Locks/Smooths the Pointer while the Trigger is held for easier double clicking.
   - Uses the Trigger Value from SteamVR Input and Double Click Delay from XSOverlay settings.
 - **Two Handed Mode**: Allow both hands to become active hands at the same time to perform a Click simultaneously for two-hand interaction.
@@ -47,9 +47,9 @@
 
 ### ⌨️ Keyboard
 - **Ctrl Key Sticky**: Added double-tap to the Ctrl key for sticky toggle.
-- **Keyboard Control Button State**: Fix keyboard control button color not following the state when summoning.
 - **Keyboard Holding Indicator**: Do Keyboard key-pressed animation while the key is being held or sticky.
 - **Layout Keyboard State**: Layout will save the current keyboard state to the selected profile.
+- **Anti Stutter Spam**: Fix keyboard WebView stutter while typing made the key press stuck and spamming.
 
 ### 🖱️ Mouse
 - **Mouse Button Swap**: Detect the Windows setting 'Switch primary and secondary buttons' to auto-swap controller binding.
@@ -94,7 +94,6 @@
 - **Overlay Attach Smooth**: When Capture Overlay is attached to the device, it will add more options to the Window Settings flyout to control Overlay movement behavior, using Position Dampening and Rotation Dampening settings to smooth its movement.
 - **Overlay Confirm Close**: Requires pressing the close overlay button three times to close.
 - **Overlay Curve Auto Refresh**: Automatically applies Overlay Curve changes to all active behaviors. For example, when the Overlay Curve setting changes, Overlay Scaling and Overlay Spawning are affected.
-- **Overlay Grip Anti Slip**: Prevents Overlay from dropping or slipping out of Grip when moving it too fast.
 - **Overlay Roll Curve**: Prevents an Overlay from turning invisible when curvature and rotation change simultaneously.
 - **Pin + Block Input Non Layout Mode**: Blocks interaction with 'Pinned' + 'Block Input' Overlay unless Layout Mode is active.
 - **Window Toolbar Gesture**: When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.
@@ -109,8 +108,6 @@
 
 ### 🔧 Fixes
 - **Load Layout Scale**: Ensures saved scale values are applied correctly when loading an Overlay Layout.
-- **SteamVR Compositor Texture Format**: Wraps SteamVR compositor textures using the native DXGI format reported by OpenVR to avoid RGBA/BGRA shader resource view mismatches.
-- **WebView**: Fixes an issue where certain WebView UI elements were not clickable.
 
 ## ⛏️ Installation
 1. Download the plugin ZIP from [Releases](https://github.com/chaixshot/xsoverlay-tweak/releases/latest)
