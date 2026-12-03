@@ -70,6 +70,7 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<bool> WindowsAccentColor;
 
         // Fix
+        public static ConfigEntry<bool> WindowListSafety;
 
         // About
         public static ConfigEntry<bool> UpdateNotification;
@@ -152,6 +153,7 @@ namespace xsoverlay_tweak.Config
             WindowsAccentColor = cfg.Bind("QualityOfLife", "WindowsAccentColor", true, "Using Windows accent color as XSOverlay accent color.");
 
             // Fix
+            WindowListSafety = cfg.Bind("Fix", "WindowListSafety", true, "Prevents crashes and unhandled exceptions by suppressing Windows Graphics Capture COMExceptions when querying window lists.");
 
             // About
             UpdateNotification = cfg.Bind("About", "UpdateNotifications", true, "Displays a notification when a new version is available.");

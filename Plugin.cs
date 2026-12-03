@@ -91,6 +91,8 @@ public class Plugin
             harmony.CreateClassProcessor(typeof(Notification)).Patch();
 
             // Fix
+            harmony.CreateClassProcessor(typeof(Patches.Fix.WindowListSafety)).Patch();
+
             harmony.CreateClassProcessor(typeof(Patches.Setting.SettingPage)).Patch();
 
             foreach (MethodBase method in harmony.GetPatchedMethods())
