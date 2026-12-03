@@ -1,278 +1,175 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
-using System.Collections;
-using System.Collections.Generic;
+using System.Numerics;
 using System.Reflection;
-using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
-using UnityEngine;
-using XSOverlay;
-using xsoverlay_tweak.Utils;
-using xsoverlay_tweak.Utils.EventBridge;
-
+using System.Runtime.InteropServices;
+using XSOverlay.Overlays.Content;
+using XSOverlay.Overlays.Content.Desktop;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
-    [HarmonyPatch(typeof(Raycaster))]
+    [HarmonyPatch]
     internal class PullTriggerPointerLock
     {
-        public class RaycasterState
+        private class LockState
         {
-            public bool IsLocking = false;
-            public bool IsReleasing = false;
-            public bool IsDown = false;
-            public bool WasSmooth = false;
-            public bool WasClicked = false;
-            public bool WasLocked = false;
-            public Vector3 InitialLockDirection = new();
-            public Coroutine ReleaseingCoroutine;
-        }
-        public static readonly ConditionalWeakTable<Raycaster, RaycasterState> InstanceState = new();
-
-        private static readonly Func<Raycaster, float> GetTriggerAxis = AccessTools.MethodDelegate<Func<Raycaster, float>>(AccessTools.Method(typeof(Raycaster), "GetTriggerAxis"));
-        private static readonly Action<MouseInputDevice, int, Vector2, float> StartClickFreezePeriod = AccessTools.MethodDelegate<Action<MouseInputDevice, int, Vector2, float>>(AccessTools.Method(typeof(MouseInputDevice), "StartClickFreezePeriod"));
-        private static readonly Action<MouseInputDevice> ClearClickFreeze = AccessTools.MethodDelegate<Action<MouseInputDevice>>(AccessTools.Method(typeof(MouseInputDevice), "ClearClickFreeze"));
-
-        private static readonly AccessTools.FieldRef<Raycaster, Vector3> getRawRayDirection = AccessTools.FieldRefAccess<Raycaster, Vector3>("RawRayDirection");
-
-        private const float ANGLE_THRESHOLD = 1f;
-
-        private static Vector3 GetCurrentRayDirection(Raycaster instance)
-        {
-            Vector3 rawDir = getRawRayDirection(instance);
-            if (rawDir != Vector3.zero)
-                return rawDir;
-
-            return instance.transform.forward;
+            public bool IsLocked = false;
+            public bool HasReleasedAfterBreak = true;
+            public Vector3 InitialLockDirection = Vector3.Zero;
+            public bool WasPulled = false;
         }
 
-        [HarmonyPatch("Start")]
-        [HarmonyPostfix]
-        public static void Initiation(Raycaster __instance)
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINT
         {
-            if (!EventBridge.IsRaycasterHand(__instance)) return;
-
-            InstanceState.Add(__instance, new());
-
-            XConfig.PullTriggerPointerLock.SettingChanged += (sender, args) =>
-            {
-                if (InstanceState.TryGetValue(__instance, out RaycasterState Data))
-                {
-                    if (Data.ReleaseingCoroutine != null)
-                        __instance.StopCoroutine(Data.ReleaseingCoroutine);
-
-                    Data.IsReleasing = true;
-                    Data.ReleaseingCoroutine = __instance.StartCoroutine(ReleaseingDelay(__instance));
-                }
-            };
+            public int X;
+            public int Y;
         }
 
-        [HarmonyPatch("PreparePointerFrame")]
-        [HarmonyPostfix]
-        public static void ListenTriggerAxis(
-            Raycaster __instance,
-            MouseInputDevice ___InputDevice,
-            bool ___PressTargetDownSent,
-            int ___PressedMouseButton,
-            bool ___IsWebViewTouchEventDown,
-            int ___capturedPressWindowId,
-            Vector2 ___CapturedPressDesktopCoordinate
-        )
-        {
-            if (!IsEnable()) return;
-            if (!EventBridge.IsActiveHand(__instance)) return;
-            if (!InstanceState.TryGetValue(__instance, out RaycasterState Data)) return;
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetCursorPos(out POINT lpPoint);
 
-            Unity_Overlay hovering = __instance.HoveringOverlay;
-            if (hovering == null || hovering.IsHeld || hovering.IsLocked || __instance.HeldOverlay != null)
-            {
-                // Force reset state if hovering state was invalidated mid-pull
-                if (Data.IsLocking || Data.WasSmooth)
-                {
-                    if (Data.ReleaseingCoroutine != null)
-                        __instance.StopCoroutine(Data.ReleaseingCoroutine);
-                    Data.ReleaseingCoroutine = __instance.StartCoroutine(ReleaseingDelay(__instance));
-                }
+        private static readonly FieldInfo FrozenSourceField = AccessTools.Field(typeof(ControllerPointer), "frozenSource");
+        private static readonly FieldInfo FrozenUntilField = AccessTools.Field(typeof(ControllerPointer), "frozenUntil");
+        private static readonly FieldInfo FrozenPointField = AccessTools.Field(typeof(ControllerPointer), "frozenPoint");
+        private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
+
+        private static readonly ConditionalWeakTable<ControllerPointer, LockState> InstanceState = [];
+
+        private const float ANGLE_THRESHOLD = 1.0f;
+
+        [HarmonyPatch(typeof(ControllerPointer), "Update")]
+        [HarmonyPrefix]
+        public static void HandleSmoothMode(ControllerPointer __instance, IXrRuntime runtime, ref float strength)
+        {
+            if (!IsEnabled() || !IsSmoothMode())
                 return;
-            }
 
-            bool isDesktopOrCapture = EventBridge.IsOverlayDesktpOrWindowCapture(hovering);
-            bool isWebViewLock = XConfig.PullTriggerPointerLock.Value == 2 && EventBridge.IsOverlayWebView(hovering);
-            bool isWebViewSmooth = XConfig.PullTriggerPointerLock.Value == 4 && EventBridge.IsOverlayWebView(hovering);
-            bool holdingTouch = ___PressedMouseButton != -1;
+            bool isPulled = IsTriggerPulled(__instance, runtime);
+            LockState state = InstanceState.GetOrCreateValue(__instance);
 
-            if (!isDesktopOrCapture && !isWebViewLock && !isWebViewSmooth) return;
-            if (EventBridge.IsOverlayKeyboard(hovering)) return;
-
-            float axisValue = GetTriggerAxis(__instance);
-            Data.IsDown = axisValue >= XConfig.PullTriggerClickThreshold.Value || holdingTouch || ___IsWebViewTouchEventDown;
-
-            if (IsSmoothMode())
+            if (isPulled)
             {
-                if (axisValue > 0f) // Start Pull
+                strength = 50f;
+                if (!state.WasPulled)
                 {
-                    if (Data.IsReleasing && Data.ReleaseingCoroutine != null)
-                        __instance.StopCoroutine(Data.ReleaseingCoroutine);
-
-                    float currentSetting = Mathf.Clamp01(XSettingsManager.Instance.Settings.PointerSmoothing);
-                    if (currentSetting <= 0f)
-                        XSettingsManager.Instance.Settings.PointerSmoothing = 0.1f;
-
-                    if (!Data.WasSmooth)
-                        AdvancedHaptics.Rumble(__instance.HapticDeviceName == Raycaster.HapticDevice.Left, 0.001f, 40f, XConfig.PullTriggerPointerLockHaptic.Value / 100f);
-
-                    Data.WasSmooth = true;
-                    Data.IsReleasing = false;
-                }
-                else if (Data.WasSmooth && !Data.IsReleasing) // Releasing Pull
-                {
-                    AdvancedHaptics.Rumble(__instance.HapticDeviceName == Raycaster.HapticDevice.Left, 0.001f, 40f, XConfig.PullTriggerPointerLockHaptic.Value / 100f);
-
-                    Data.IsReleasing = true;
-                    Data.ReleaseingCoroutine = __instance.StartCoroutine(ReleaseingDelay(__instance));
+                    state.WasPulled = true;
+                    float hapticStrength = Math.Clamp(XConfig.PullTriggerPointerLockHaptic.Value / 100f, 0f, 1f);
+                    if (hapticStrength > 0f)
+                        HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
                 }
             }
-            else if (IsLockMode())
+            else
             {
-                if (axisValue > 0f && !Data.IsDown) // Start Pull
+                if (state.WasPulled)
                 {
-                    if (Data.IsReleasing && Data.ReleaseingCoroutine != null)
-                        __instance.StopCoroutine(Data.ReleaseingCoroutine);
-
-                    if (!Data.IsLocking)
-                    {
-                        Data.InitialLockDirection = GetCurrentRayDirection(__instance);
-                        Data.WasLocked = true;
-
-                        AdvancedHaptics.Rumble(__instance.HapticDeviceName == Raycaster.HapticDevice.Left, 0.001f, 40f, XConfig.PullTriggerPointerLockHaptic.Value / 100f);
-                        StartClickFreezePeriod(___InputDevice, ___capturedPressWindowId, ___CapturedPressDesktopCoordinate, float.PositiveInfinity);
-                    }
-
-                    Data.IsReleasing = false;
-                    Data.IsLocking = true;
-                }
-                else if (Data.IsLocking && !Data.IsReleasing && !Data.IsDown) // Releasing Pull
-                {
-                    AdvancedHaptics.Rumble(__instance.HapticDeviceName == Raycaster.HapticDevice.Left, 0.001f, 40f, XConfig.PullTriggerPointerLockHaptic.Value / 100f);
-                    ClearClickFreeze(___InputDevice);
-
-                    Data.IsReleasing = true;
-                    Data.ReleaseingCoroutine = __instance.StartCoroutine(ReleaseingDelay(__instance));
+                    state.WasPulled = false;
+                    float hapticStrength = Math.Clamp(XConfig.PullTriggerPointerLockHaptic.Value / 100f, 0f, 1f);
+                    if (hapticStrength > 0f)
+                        HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
                 }
             }
         }
 
-        [HarmonyPatch("SendCapturedPressClick"), HarmonyPatch("SendCapturedPressDown")]
-        [HarmonyPrefix]
-        public static void ListenClickInput(Raycaster __instance, bool __result)
-        {
-            if (!__result) return;
-
-            if (InstanceState.TryGetValue(__instance, out RaycasterState Data))
-                Data.WasClicked = true;
-        }
-
-        #region Lock Mode
-        [HarmonyPatch("UpdateRaycaster")]
+        [HarmonyPatch(typeof(ControllerPointer), "Update")]
         [HarmonyPostfix]
-        public static void LockMovingThreadhold(Raycaster __instance, MouseInputDevice ___InputDevice)
+        public static void HandleDesktopLockMode(ControllerPointer __instance, IXrRuntime runtime)
         {
-            if (!IsLockMode()) return;
-            if (EventBridge.IsOverlayKeyboard(__instance.HoveringOverlay)) return;
+            if (!IsEnabled() || !IsLockMode())
+                return;
 
-            if (InstanceState.TryGetValue(__instance, out RaycasterState Data))
-                if (Data.WasLocked)
-                {
-                    Vector3 currentDir = GetCurrentRayDirection(__instance);
-                    float angleDelta = Vector3.Angle(currentDir, Data.InitialLockDirection);
-                    if (!Data.WasClicked && angleDelta > ANGLE_THRESHOLD)
-                    {
-                        Data.WasLocked = false;
-                        ClearClickFreeze(___InputDevice);
-                    }
-                }
+            IOverlayContent target = __instance.VisualTarget ?? __instance.InteractionTarget;
+            bool isDesktop = target is DesktopOverlay;
 
-        }
+            if (!isDesktop)
+                return;
+            DesktopOverlay desktopOverlay = target as DesktopOverlay;
 
-        [HarmonyPatch("SetVisualCursorTransform"), HarmonyPatch("SendNativeHoverPointer")]
-        [HarmonyPrefix]
-        public static bool FreezeWebViewOverlayPointer(Raycaster __instance)
-        {
-            if (!IsLockMode()) return true;
-            if (EventBridge.IsOverlayKeyboard(__instance.HoveringOverlay)) return true;
-            if (!EventBridge.IsOverlayWebView(__instance.HoveringOverlay)) return true;
+            bool isPulled = IsTriggerPulled(__instance, runtime);
+            bool isNativeClicked = (HeldField?.GetValue(__instance) as bool?) ?? false;
 
-            if (InstanceState.TryGetValue(__instance, out RaycasterState Data))
-                return !Data.WasLocked;
+            LockState state = InstanceState.GetOrCreateValue(__instance);
 
-            return true;
-        }
-        #endregion
-
-
-        #region Smooth Mode
-        [HarmonyPatch("CheckOverlayIntersection")]
-        [HarmonyTranspiler]
-        public static IEnumerable<CodeInstruction> CustomSmoothValue(IEnumerable<CodeInstruction> instructions)
-        {
-            List<CodeInstruction> codes = [.. instructions];
-            bool patched = false;
-
-            MethodInfo customGetSmoothing = AccessTools.Method(typeof(PullTriggerPointerLock), nameof(GetCustomPointerSmoothing), [typeof(float), typeof(Raycaster)]);
-
-            // Look for the assignment to local variable 'pointerSmoothing' right before the zero check: if (pointerSmoothing == 0f)
-            for (int i = 0; i < codes.Count - 3; i++)
+            if (!isPulled)
             {
-                if (codes[i + 3].opcode == OpCodes.Ldc_R4 && (float)codes[i + 3].operand == 0f
-                    && (codes[i + 1].opcode == OpCodes.Stloc || codes[i + 1].opcode == OpCodes.Stloc_S
-                        || codes[i + 1].opcode == OpCodes.Stloc_1 || codes[i + 1].opcode == OpCodes.Stloc_2 || codes[i + 1].opcode == OpCodes.Stloc_3))
+                state.HasReleasedAfterBreak = true;
+                if (state.IsLocked)
                 {
-                    // Insert before stloc: Stack currently has original float on top
-                    // Push 'this' (Raycaster instance)
-                    codes.Insert(i + 1, new CodeInstruction(OpCodes.Ldarg_0));
-                    // Call custom smoothing modifier
-                    codes.Insert(i + 2, new CodeInstruction(OpCodes.Call, customGetSmoothing));
+                    state.IsLocked = false;
+                    FrozenSourceField?.SetValue(__instance, null);
+                    FrozenUntilField?.SetValue(__instance, double.NegativeInfinity);
 
-                    patched = true;
-                    break;
+                    float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
+                    HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
                 }
             }
-
-            if (!patched)
-                Plugin.Logger.LogError("[XSOverlay Tweak] PointerSmoothing transpiler patch failed! Target IL sequence not found.");
-
-            return codes;
-        }
-
-        private static float GetCustomPointerSmoothing(float originalSmoothing, Raycaster instance)
-        {
-            if (!IsSmoothMode() || instance == null || EventBridge.IsOverlayKeyboard(instance.HoveringOverlay))
-                return originalSmoothing;
-
-            if (InstanceState.TryGetValue(instance, out RaycasterState data))
-                if (data.WasSmooth)
-                    return data.IsDown ? 5.0f : 20.0f;
-
-            return originalSmoothing;
-        }
-        #endregion
-
-        private static IEnumerator ReleaseingDelay(Raycaster instance)
-        {
-            if (InstanceState.TryGetValue(instance, out RaycasterState Data))
+            else if (state.IsLocked)
             {
-                yield return new WaitForSecondsRealtime(Data.WasClicked ? XSettingsManager.Instance.Settings.DoubleClickDelay : 0f);
+                if (IsAngleExceeded(__instance, runtime, state) || isNativeClicked)
+                {
+                    state.IsLocked = false;
+                    state.HasReleasedAfterBreak = false;
+                    FrozenSourceField?.SetValue(__instance, null);
+                    FrozenUntilField?.SetValue(__instance, double.NegativeInfinity);
 
-                Data.IsLocking = false;
-                Data.IsReleasing = false;
-                Data.WasSmooth = false;
-                Data.WasClicked = false;
-                Data.WasLocked = false;
+                    float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
+                    HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
+                }
             }
+            else if (isPulled && state.HasReleasedAfterBreak && !isNativeClicked && !state.IsLocked)
+            {
+                state.IsLocked = true;
+                TrackedPose aimPose = runtime.GetAimPose(__instance.Hand);
+                if (aimPose.Valid)
+                {
+                    state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
+                }
+
+                FrozenSourceField?.SetValue(__instance, new int?(desktopOverlay.Capture.SourceId));
+                FrozenUntilField?.SetValue(__instance, double.PositiveInfinity);
+
+                if (GetCursorPos(out POINT pt))
+                {
+                    ValueTuple<int, int> cursorPt = new(pt.X, pt.Y);
+                    FrozenPointField?.SetValue(__instance, cursorPt);
+                }
+
+                float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
+                HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
+            }
+        }
+
+        private static bool IsTriggerPulled(ControllerPointer instance, IXrRuntime runtime)
+        {
+            if (instance == null || runtime == null) return false;
+
+            string actionName = (instance.Hand == TrackedRole.LeftHand) ? "/actions/xsoverlay/in/TriggerDepthLeft" : "/actions/xsoverlay/in/TriggerDepthRight";
+            ActionValue triggerAction = runtime.GetAction(actionName, new TrackedRole?(instance.Hand));
+            float triggerValue = triggerAction.Active ? triggerAction.Value.X : 0f;
+
+            return triggerValue >= 0.1f;
+        }
+
+        private static bool IsAngleExceeded(ControllerPointer instance, IXrRuntime runtime, LockState state)
+        {
+            if (instance == null || runtime == null || state == null) return false;
+
+            TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
+            if (!aimPose.Valid) return false;
+
+            Vector3 currentDir = OverlayIntersection.AimDirection(aimPose.Transform);
+            float angleDelta = MathF.Acos(Math.Clamp(Vector3.Dot(currentDir, state.InitialLockDirection), -1f, 1f)) * (180f / MathF.PI);
+
+            return angleDelta > ANGLE_THRESHOLD;
         }
 
         private static bool IsSmoothMode() => XConfig.PullTriggerPointerLock.Value is 3 or 4;
         private static bool IsLockMode() => XConfig.PullTriggerPointerLock.Value is 1 or 2;
-        private static bool IsEnable() => XConfig.PullTriggerPointerLock.Value != 0;
+        private static bool IsEnabled() => XConfig.PullTriggerPointerLock.Value != 0;
     }
 }

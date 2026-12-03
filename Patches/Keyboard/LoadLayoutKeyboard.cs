@@ -1,131 +1,133 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
+using System.Collections;
 using System.IO;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using UnityEngine;
-using Valve.Newtonsoft.Json;
-using Valve.Newtonsoft.Json.Linq;
-using XSOverlay;
+using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Keyboard
 {
     internal class LoadLayoutKeyboard
     {
-        private static bool fristLoad = true;
+        private static bool isInitialized = false;
+        private static object hostCommandsInstance;
+        private static readonly FieldInfo ViewsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "views");
+        private static readonly PropertyInfo KeyboardPinnedProp = AccessTools.Property(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "KeyboardPinned");
+        private static readonly PropertyInfo KeyboardLockedProp = AccessTools.Property(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "KeyboardLocked");
+        private static readonly MethodInfo ToggleMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "Toggle", [typeof(string), typeof(bool)]);
+        private static readonly MethodInfo PublishKeyboardStateMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.HostCommands"), "PublishKeyboardOverlayState");
 
-        private static readonly Action<Unity_Overlay> UpdateOpts = AccessTools.MethodDelegate<Action<Unity_Overlay>>(AccessTools.Method(typeof(Unity_Overlay), "UpdateOpts"));
-
-        [HarmonyPatch(typeof(LayoutHandler), "SaveLayout", [])]
+        [HarmonyPatch("XSOverlay.App.HostCommands", "Connect")]
         [HarmonyPostfix]
-        public static void SaveKeyboardToLayout(LayoutHandler __instance, string ___LayoutAssetPath)
+        public static void CaptureHostCommands(object __instance)
         {
-            if (!IsEnable()) return;
+            if (__instance != null)
+                hostCommandsInstance = __instance;
+        }
 
-            if (Overlay_Manager.Instance.Keyboard.activeSelf)
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Layouts.LayoutStore), "Save")]
+        [HarmonyPostfix]
+        public static void SaveLayoutKeyboardState(int index)
+        {
+            if (!IsEnabled())
+                return;
+
+            string layoutsDir = GetLayoutsPath();
+            string filePath = Path.Combine(layoutsDir, $"Layout_{index}.json");
+            if (File.Exists(filePath))
             {
-                string text = ___LayoutAssetPath + "/Layout_" + __instance.SelectedLayout.ToString() + ".json";
-                if (Application.isEditor)
-                    text = ___LayoutAssetPath + "/Editor_Layout_" + __instance.SelectedLayout.ToString() + ".json";
-
-                if (!File.Exists(text)) return;
-
-                JObject root = JObject.Parse(File.ReadAllText(text));
-                Unity_Overlay keyboard = Overlay_Manager.Instance.Keyboard_Overlay;
-
-                root["keyboard"] = new JObject
+                if (JsonNode.Parse(File.ReadAllBytes(filePath)) is JsonObject json)
                 {
-                    ["position"] = new JArray(keyboard.transform.localPosition.x, keyboard.transform.localPosition.y, keyboard.transform.localPosition.z),
-                    ["rotation"] = new JArray(keyboard.transform.localRotation.x, keyboard.transform.localRotation.y, keyboard.transform.localRotation.z, keyboard.transform.localRotation.w),
-                    ["widthInMeters"] = keyboard.widthInMeters,
-                    ["isPinned"] = keyboard.isPinned,
-                    ["isLocked"] = keyboard.IsWindowInteractionLocked,
-                };
+                    bool isPinned = (KeyboardPinnedProp?.GetValue(XSOverlayHelper.Workspace) as bool?) ?? false;
+                    bool isLocked = (KeyboardLockedProp?.GetValue(XSOverlayHelper.Workspace) as bool?) ?? false;
+                    bool isEnabledState = IsKeyboardVisible(XSOverlayHelper.Workspace);
 
-                File.WriteAllText(text, root.ToString(Formatting.Indented));
+                    JsonObject keyboardObj = json["keyboard"] as JsonObject ?? [];
+                    keyboardObj["isPinned"] = isPinned;
+                    keyboardObj["isLocked"] = isLocked;
+                    keyboardObj["isEnabled"] = isEnabledState;
+                    json["keyboard"] = keyboardObj;
+
+                    File.WriteAllText(filePath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                }
             }
         }
 
-        [HarmonyPatch(typeof(LayoutHandler), "LoadLayout", [])]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "RestoreLayout")]
         [HarmonyPostfix]
-        public static async void LoadKeyboardFromLayout(LayoutHandler __instance, string ___LayoutAssetPath)
+        public static async void RestoreLayoutKeyboardState(object __instance, int index)
         {
-            string text = ___LayoutAssetPath + "/Layout_" + __instance.SelectedLayout.ToString() + ".json";
-            if (Application.isEditor)
-                text = ___LayoutAssetPath + "/Editor_Layout_" + __instance.SelectedLayout.ToString() + ".json";
+            if (!IsEnabled())
+                return;
 
-            if (!IsEnable()) return;
-            if (!File.Exists(text)) return;
+            if (!isInitialized) // Wait briefly for native layout restoration to complete and views to update
+                await Task.Delay(1500);
 
-            JObject root = JObject.Parse(File.ReadAllText(text));
-            JToken keyboardData = root["keyboard"];
-            Overlay_Manager overlayManager = Overlay_Manager.Instance;
-            Unity_Overlay keyboard = overlayManager.Keyboard_Overlay;
-
-            if (fristLoad)
+            string path = Path.Combine(GetLayoutsPath(), $"Layout_{index}.json");
+            if (File.Exists(path))
             {
-                while (overlayManager.Keyboard.gameObject.activeSelf)
-                    await Task.Delay(1);
-                await Task.Delay(100);
-            }
-
-            if (keyboardData == null) // No keyboard save in Layout
-                EventBridge.ToggleKeyboardExecuteAPI(false);
-            else
-            {
-                EventBridge.ToggleKeyboardExecuteAPI(true);
-
-                if (fristLoad)
-                    await Task.Delay(200);
-
-                Vector3? posVector = null;
-                if (keyboardData["position"] is JArray pos && pos.Count == 3)
+                if (JsonNode.Parse(File.ReadAllBytes(path)) is JsonObject json && json["keyboard"] is JsonObject keyboardObj)
                 {
-                    posVector = new Vector3((float)pos[0], (float)pos[1], (float)pos[2]);
-                    keyboard.transform.localPosition = posVector.Value;
-                }
+                    bool isPinned = keyboardObj["isPinned"]?.GetValue<bool>() ?? false;
+                    bool isLocked = keyboardObj["isLocked"]?.GetValue<bool>() ?? false;
+                    bool isEnabled = keyboardObj["isEnabled"]?.GetValue<bool>() ?? false;
+                    bool currentEnabled = IsKeyboardVisible(__instance);
 
-                Quaternion? rotQuaternion = null;
-                if (keyboardData["rotation"] is JArray rot && rot.Count == 4)
-                {
-                    rotQuaternion = new Quaternion((float)rot[0], (float)rot[1], (float)rot[2], (float)rot[3]);
-                    keyboard.transform.localRotation = rotQuaternion.Value;
-                }
+                    if (KeyboardPinnedProp?.CanWrite == true) KeyboardPinnedProp.SetValue(__instance, isPinned);
+                    if (KeyboardLockedProp?.CanWrite == true) KeyboardLockedProp.SetValue(__instance, isLocked);
 
-                if (keyboardData["widthInMeters"] != null)
-                {
-                    OVR_SpawnDespawnOverlay spawnDespawn = overlayManager.Keyboard?.GetComponent<OVR_SpawnDespawnOverlay>();
-                    float width = (float)keyboardData["widthInMeters"];
+                    if (isEnabled != currentEnabled)
+                        ToggleMethod?.Invoke(__instance, ["Keyboard", false]);
 
-                    keyboard.widthInMeters = width;
-                    keyboard.savedWidthInMeters = width;
-                    keyboard.LayoutWidthInMeters = width;
-                    keyboard.overlay?.overlayWidthInMeters = width;
-                    spawnDespawn?.ApplyRestingScale(width);
-
-                    UpdateOpts(keyboard);
-                }
-
-                if (keyboardData["isPinned"] != null)
-                {
-                    bool shouldPin = (bool)keyboardData["isPinned"];
-
-                    if (shouldPin != keyboard.isPinned)
-                        overlayManager.PinKeyboard();
-                }
-
-                if (keyboardData["isLocked"] != null)
-                {
-                    bool shouldLock = (bool)keyboardData["isLocked"];
-
-                    if (shouldLock != keyboard.IsWindowInteractionLocked)
-                        overlayManager.LockKeyboard();
+                    // Notify Virtual Keyboard WebUI to update button state UI
+                    if (hostCommandsInstance != null)
+                        PublishKeyboardStateMethod?.Invoke(hostCommandsInstance, null);
                 }
             }
 
-            fristLoad = false;
+            isInitialized = true;
         }
 
-        public static bool IsEnable() => XConfig.LoadLayoutKeyboard.Value;
+        private static bool IsKeyboardVisible(object workspace)
+        {
+            if (ViewsField?.GetValue(workspace) is IDictionary views)
+            {
+                if (views.Contains("Keyboard"))
+                {
+                    object browserOverlay = views["Keyboard"];
+                    return GetPlacementVisible(browserOverlay);
+                }
+            }
+            return false;
+        }
+
+        private static bool GetPlacementVisible(object browserOverlay)
+        {
+            if (browserOverlay == null) return false;
+            PropertyInfo placementProp = AccessTools.Property(browserOverlay.GetType(), "Placement");
+            object placement = placementProp?.GetValue(browserOverlay);
+            PropertyInfo visibleProp = AccessTools.Property(placement?.GetType(), "Visible");
+
+            if (visibleProp != null && placement != null)
+                return (bool)visibleProp.GetValue(placement);
+            return false;
+        }
+
+        private static string GetLayoutsPath()
+        {
+            string localLow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "Xiexe", "XSOverlay", "layouts");
+            if (!Directory.Exists(localLow))
+                localLow = Path.Combine(AppContext.BaseDirectory, "..", "..", "layouts");
+            return localLow;
+        }
+
+        public static bool IsEnabled()
+        {
+            return XConfig.LoadLayoutKeyboard.Value;
+        }
     }
 }

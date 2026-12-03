@@ -1,58 +1,67 @@
 ﻿using HarmonyLib;
+using System;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
-using XSOverlay.Websockets.API;
 
 namespace xsoverlay_tweak.Utils
 {
+    [HarmonyPatch]
     internal class GlobalizeJsModule
     {
-        [HarmonyPatch(typeof(ApiHandler), "InitializeAPI")]
-        [HarmonyPostfix]
+        private static bool isInitialized;
+
+        [HarmonyPrepare]
+        public static void Prepare() // Execute before XSOverlay started to make sure other patch able to get global var.
+        {
+            if (isInitialized) return;
+            isInitialized = true;
+
+            PatchCoreJavaScriptFiles();
+        }
+
         public static void PatchCoreJavaScriptFiles()
         {
-            string baseDir = @".\XSOverlay_Data\StreamingAssets\Plugins\Applications\UserInterface\Default\";
-            if (!Directory.Exists(baseDir)) return;
-
-            // Relative directory paths to target
-            string[] targetDirectories = {
-                @"BrowserAddressBar\js",
-                @"Keyboard\js",
-                @"Notification\js",
-                @"Settings\js",
-                @"Tooltip\js",
-                @"Toolbars\js",
-                @"WindowSettings\js",
-            };
-
-            foreach (string relativePath in targetDirectories)
+            try
             {
-                string dirPath = Path.Combine(baseDir, relativePath);
+                string baseDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "SharedAssets", "Plugins", "Applications", "UserInterface"));
+                if (!Directory.Exists(baseDir))
+                    baseDir = @"D:\Steam\steamapps\common\XSOverlay_Beta\SharedAssets\Plugins\Applications\UserInterface";
 
-                if (Directory.Exists(dirPath))
+                if (!Directory.Exists(baseDir))
                 {
-                    string[] jsFiles = Directory.GetFiles(dirPath, "*.js", SearchOption.TopDirectoryOnly); // Search for all *.js files inside the directory
-
-                    foreach (string filePath in jsFiles)
-                    {
-                        GlobalizeAllJsElements(filePath);
-                    }
+                    Logger.Warning($"UserInterface directory not found: {baseDir}");
+                    return;
                 }
+
+                string defaultDir = Path.Combine(baseDir, "Default");
+                string targetDir = Directory.Exists(defaultDir) ? defaultDir : baseDir;
+
+                string[] jsFiles = Directory.GetFiles(targetDir, "*.js", SearchOption.AllDirectories);
+                int count = 0;
+
+                foreach (string filePath in jsFiles)
+                {
+                    if (GlobalizeAllJsElements(filePath))
+                        count++;
+                }
+
+                Logger.Info($"Globalized JS modules across {count} files in '{targetDir}'.");
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed patching core JavaScript files");
             }
         }
 
-        /// <summary>
-        /// Scans a JS file for top-level functions, variables, and imported module namespaces, pushing them to window scope.
-        /// </summary>
-        private static void GlobalizeAllJsElements(string fullPath)
+        private static bool GlobalizeAllJsElements(string fullPath)
         {
-            if (!File.Exists(fullPath)) return;
+            if (!File.Exists(fullPath)) return false;
 
             string content = File.ReadAllText(fullPath);
 
             // Idempotency check: Don't process if our footer is already there
-            if (content.Contains("// MOD_GLOBALIZATION_FOOTER")) return;
+            if (content.Contains("// MOD_GLOBALIZATION_FOOTER")) return false;
 
             // Pattern accounts for optional indentation and export keywords
             string pattern = @"^(?:function|(?:const|let|var)|import\s+\*\s+as)\s+([a-zA-Z0-9_]+)\b";
@@ -68,8 +77,6 @@ namespace xsoverlay_tweak.Utils
                 {
                     string elementName = matches[i].Groups[1].Value;
 
-                    // Use a live getter/setter definition so changes sync bi-directionally.
-                    // Falls back to a standard assignment if defineProperty fails.
                     footer.AppendLine($@"
 try {{
     Object.defineProperty(window, '{elementName}', {{
@@ -82,7 +89,10 @@ try {{
                 }
 
                 File.WriteAllText(fullPath, content + footer.ToString());
+                return true;
             }
+
+            return false;
         }
     }
 }

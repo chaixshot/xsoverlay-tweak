@@ -1,190 +1,215 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.IO;
-using System.Linq;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using UnityEngine;
-using Valve.Newtonsoft.Json;
-using Valve.Newtonsoft.Json.Linq;
-using Valve.VR;
-using WindowsInput;
-using WindowsInput.Native;
-using XSOverlay;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.EventBridge;
-using static XSOverlay.MouseInputDevice;
 
 namespace xsoverlay_tweak.Patches.Mouse
 {
     internal class MouseNavigation
     {
-        private static ulong ActionHandleBack = 0;
-        private static ulong ActionHandleForward = 0;
+        [DllImport("user32.dll")]
+        private static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, int dwExtraInfo);
 
-        private static bool BackWasPressedLastFrame = false;
-        private static bool ForwardWasPressedLastFrame = false;
+        [DllImport("user32.dll")]
+        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, int dwExtraInfo);
 
-        private class ActionsData
+        private const uint MOUSEEVENTF_XDOWN = 0x0080;
+        private const uint MOUSEEVENTF_XUP = 0x0100;
+        private const uint XBUTTON1 = 0x0001;
+        private const uint XBUTTON2 = 0x0002;
+
+        private const byte VK_MENU = 0x12;
+        private const byte VK_LEFT = 0x25;
+        private const byte VK_RIGHT = 0x27;
+        private const uint KEYEVENTF_KEYUP = 0x0002;
+
+        private static long lastTriggerTick;
+        private static bool backLeftPressedLast;
+        private static bool backRightPressedLast;
+        private static bool fwdLeftPressedLast;
+        private static bool fwdRightPressedLast;
+
+        private static bool isInitialized;
+
+
+        [HarmonyPrepare]
+        public static void Prepare() // Execute before XSOverlay started to make sure new action.json will load.
         {
-            public string Path;
-            public string Label;
-        }
+            if (isInitialized)
+                return;
+            isInitialized = true;
 
-        private static class Actions
-        {
-            public static ActionsData MouseBack = new() { Path = "/actions/xsoverlay/in/MouseBack", Label = "Mouse Back" };
-            public static ActionsData MouseForward = new() { Path = "/actions/xsoverlay/in/MouseForward", Label = "Mouse Forward" };
-        }
-
-        // Define this once at the class level to avoid Marshal.SizeOf and repeated allocations
-        private static readonly uint DigitalDataSize = (uint)Marshal.SizeOf(typeof(InputDigitalActionData_t));
-        private static InputDigitalActionData_t _sharedData = new();
-
-        private static float lastTriggerTime;
-
-        // Get current active hand
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
-        [HarmonyPostfix]
-        public static void InitializeEvents()
-        {
             ApplySteamVRActionBinding();
         }
 
-        // SteamVR input listen
-        [HarmonyPatch(typeof(MouseInputDevice), "InputUpdateLoop")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "TrackReadouts")]
         [HarmonyPostfix]
-        public static void SteamVRKeyBindingListener(MouseInputDevice __instance)
+        public static void CheckMouseNavigationActions()
         {
-            if (!IsEnable()) return;
+            if (!IsEnabled())
+                return;
 
-            if (Time.unscaledTime - lastTriggerTime >= 0.022f) // ~45 FPS
+            long now = Environment.TickCount64;
+            if (now - lastTriggerTick < 22)
+                return; // ~45 FPS limit (22ms)
+            lastTriggerTick = now;
+
+            float hapticStrength = 0.3f * XSOverlayHelper.Settings.HapticsStrength;
+
+            // MouseBack Left
+            ActionValue backLeft = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseBack", TrackedRole.LeftHand);
+            if (backLeft.Active)
             {
-                lastTriggerTime = Time.unscaledTime;
-
-                // Back Navigation
-                if (EventBridge.IsHoverAnyDesktopOrWindowCapture())
-                    if (CheckActionTriggered(Actions.MouseBack.Path, ref ActionHandleBack, ref BackWasPressedLastFrame))
-                    {
-                        SimulateBackNavigation(InputManager.sim);
-
-                        AdvancedHaptics.Rumble(__instance.GrabAxis == ActivationAxis.LeftTrigger, 0.01f, 40f, 0.3f);
-                    }
-
-                // Forward Navigation
-                if (EventBridge.IsHoverAnyDesktopOrWindowCapture())
-                    if (CheckActionTriggered(Actions.MouseForward.Path, ref ActionHandleForward, ref ForwardWasPressedLastFrame))
-                    {
-                        SimulateForwardNavigation(InputManager.sim);
-
-                        AdvancedHaptics.Rumble(__instance.GrabAxis == ActivationAxis.LeftTrigger, 0.01f, 40f, 0.3f);
-                    }
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static bool CheckActionTriggered(string path, ref ulong handle, ref bool lastState)
-        {
-            // Fast Handle lookup
-            if (handle == 0)
-            {
-                OpenVR.Input.GetActionHandle(path, ref handle);
-                if (handle == 0) return false;
-            }
-
-            // Use a shared static struct to avoid re-allocating 'new' on stack
-            // We pass it by reference to the OpenVR API
-            EVRInputError error = OpenVR.Input.GetDigitalActionData(handle, ref _sharedData, DigitalDataSize, 0);
-
-            // Compacted check: Error and Active state in one branch
-            if (error == EVRInputError.None && _sharedData.bActive)
-            {
-                bool isPressedNow = _sharedData.bState;
-
-                // State-change logic (Trigger on Leading Edge)
-                // This is the fastest way to detect a 'Click' (False -> True)
-                if (isPressedNow != lastState)
+                bool pressed = backLeft.Value.X > 0.5f;
+                if (pressed && !backLeftPressedLast)
                 {
-                    lastState = isPressedNow;
-                    return isPressedNow;
+                    SimulateBackNavigation();
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 10000, hapticStrength);
                 }
+                backLeftPressedLast = pressed;
             }
 
-            return false;
-        }
-
-        private static void SimulateBackNavigation(InputSimulator sim)
-        {
-            if (XConfig.MouseNavigation.Value.Equals(2))
-                sim.Keyboard.ModifiedKeyStroke(VirtualKeyCode.MENU, VirtualKeyCode.LEFT);
-            else
-                sim.Mouse.XButtonClick(1);
-        }
-
-        private static void SimulateForwardNavigation(InputSimulator sim)
-        {
-            if (XConfig.MouseNavigation.Value.Equals(2))
-                sim.Keyboard.ModifiedKeyStroke(VirtualKeyCode.MENU, VirtualKeyCode.RIGHT);
-            else
-                sim.Mouse.XButtonClick(2);
-        }
-
-        private static void ApplySteamVRActionBinding()
-        {
-            string filePath = @".\XSOverlay_Data\StreamingAssets\SteamVR\actions.json";
-
-            if (!File.Exists(filePath)) return;
-
-            string json = File.ReadAllText(filePath);
-            bool modified = false;
-            JObject root = JObject.Parse(json);
-
-            JArray actions = (JArray)root["actions"];
-            JArray localization = (JArray)root["localization"];
-
-            // Grab the first language object safely
-            JObject langObject = localization?.HasValues == true ? (JObject)localization[0] : null;
-
-            // handle both the action array and localization at the same time
-            foreach (FieldInfo field in typeof(Actions).GetFields())
+            // MouseBack Right
+            ActionValue backRight = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseBack", TrackedRole.RightHand);
+            if (backRight.Active)
             {
-                if (field.GetValue(null) is ActionsData actionData)
+                bool pressed = backRight.Value.X > 0.5f;
+                if (pressed && !backRightPressedLast)
                 {
-                    string actionPath = actionData.Path;
-                    string actionName = actionData.Label;
+                    SimulateBackNavigation();
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 10000, hapticStrength);
+                }
+                backRightPressedLast = pressed;
+            }
 
-                    if (string.IsNullOrEmpty(actionPath)) continue;
+            // MouseForward Left
+            ActionValue fwdLeft = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseForward", TrackedRole.LeftHand);
+            if (fwdLeft.Active)
+            {
+                bool pressed = fwdLeft.Value.X > 0.5f;
+                if (pressed && !fwdLeftPressedLast)
+                {
+                    SimulateForwardNavigation();
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 10000, hapticStrength);
+                }
+                fwdLeftPressedLast = pressed;
+            }
 
-                    // Check and inject into the actions array
-                    if (actions != null && !actions.Any(a => a["name"]?.ToString() == actionPath))
+            // MouseForward Right
+            ActionValue fwdRight = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseForward", TrackedRole.RightHand);
+            if (fwdRight.Active)
+            {
+                bool pressed = fwdRight.Value.X > 0.5f;
+                if (pressed && !fwdRightPressedLast)
+                {
+                    SimulateForwardNavigation();
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 10000, hapticStrength);
+                }
+                fwdRightPressedLast = pressed;
+            }
+        }
+
+        private static void SimulateBackNavigation()
+        {
+            if (XConfig.MouseNavigation.Value == 2)
+            {
+                keybd_event(VK_MENU, 0, 0, 0);
+                keybd_event(VK_LEFT, 0, 0, 0);
+                keybd_event(VK_LEFT, 0, KEYEVENTF_KEYUP, 0);
+                keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
+            }
+            else
+            {
+                mouse_event(MOUSEEVENTF_XDOWN, 0, 0, XBUTTON1, 0);
+                mouse_event(MOUSEEVENTF_XUP, 0, 0, XBUTTON1, 0);
+            }
+        }
+
+        private static void SimulateForwardNavigation()
+        {
+            if (XConfig.MouseNavigation.Value == 2)
+            {
+                keybd_event(VK_MENU, 0, 0, 0);
+                keybd_event(VK_RIGHT, 0, 0, 0);
+                keybd_event(VK_RIGHT, 0, KEYEVENTF_KEYUP, 0);
+                keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
+            }
+            else
+            {
+                mouse_event(MOUSEEVENTF_XDOWN, 0, 0, XBUTTON2, 0);
+                mouse_event(MOUSEEVENTF_XUP, 0, 0, XBUTTON2, 0);
+            }
+        }
+
+        public static void ApplySteamVRActionBinding()
+        {
+            try
+            {
+                string actionsPaths = Path.Combine(AppContext.BaseDirectory, "..", "..", "XSOverlay_Data", "StreamingAssets", "SteamVR", "actions.json");
+                string filePath = Path.GetFullPath(actionsPaths);
+                string json = File.ReadAllText(filePath);
+
+                if (JsonNode.Parse(json) is not JsonObject root)
+                    return;
+
+                JsonArray localization = root["localization"] as JsonArray;
+                JsonObject langObject = (localization?.Count > 0 ? localization[0] as JsonObject : null);
+
+                bool modified = false;
+                string[] paths = ["/actions/xsoverlay/in/MouseBack", "/actions/xsoverlay/in/MouseForward"];
+                string[] labels = ["Mouse Back", "Mouse Forward"];
+
+                for (int i = 0; i < paths.Length; i++)
+                {
+                    string path = paths[i];
+                    string label = labels[i];
+
+                    if (root["actions"] is JsonArray actions)
                     {
-                        actions.Add(new JObject
+                        bool exists = false;
+                        foreach (var node in actions)
                         {
-                            ["name"] = actionPath,
-                            ["type"] = "boolean",
-                            ["requirement"] = "optional"
-                        });
-                        modified = true;
+                            if (node is JsonObject obj && obj["name"]?.ToString() == path)
+                            {
+                                exists = true;
+                                break;
+                            }
+                        }
+                        if (!exists)
+                        {
+                            actions.Add(new JsonObject
+                            {
+                                ["name"] = path,
+                                ["type"] = "boolean",
+                                ["requirement"] = "optional"
+                            });
+                            modified = true;
+                        }
                     }
 
-                    // Check and inject into the localization object
-                    if (langObject != null && langObject[actionPath] == null)
+                    if (langObject != null && langObject[path] == null)
                     {
-                        langObject[actionPath] = actionName;
+                        langObject[path] = label;
                         modified = true;
                     }
                 }
-            }
 
-            if (modified) // Save if changes were made
+                if (modified)
+                    File.WriteAllText(filePath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex)
             {
-                File.WriteAllText(filePath, root.ToString(Formatting.Indented));
-                Console.WriteLine("Manifest updated with actions and localization.");
+                Logger.Error(ex, "Failed applying SteamVR action binding");
             }
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.MouseNavigation.Value != 0;
         }

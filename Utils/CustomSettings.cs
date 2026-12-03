@@ -1,47 +1,77 @@
 ﻿using HarmonyLib;
+using System;
 using System.IO;
-using UnityEngine;
-using XSOverlay;
+using System.Reflection;
+using System.Text.Json;
+using XSOverlay.Settings;
 
 namespace xsoverlay_tweak.Utils
 {
+    [HarmonyPatch]
     internal class CustomSettings
     {
         public static XSettings Settings = new();
 
-        public bool IsPerformanceMonitorOpened = false;
-        public bool IsMediaPlayerOpened = false;
+        private static readonly PropertyInfo UserDataProp = AccessTools.Property(AccessTools.TypeByName("XSOverlay.App.InstallationPaths"), "UserData");
+
+        private static string GetConfigDir()
+        {
+            try
+            {
+                string userData = UserDataProp?.GetValue(null) as string;
+
+                if (!string.IsNullOrEmpty(userData))
+                    return Path.Combine(userData, "config");
+            }
+            catch { }
+
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return Path.Combine(userProfile, "AppData", "LocalLow", "Xiexe", "XSOverlay", "config");
+        }
 
         public static void SaveSettings()
         {
-            string filePath = Application.persistentDataPath + "/config/";
-
-            if (!Directory.Exists(filePath))
-                Directory.CreateDirectory(filePath);
-
-            string contents = JsonUtility.ToJson(Settings, prettyPrint: true);
-            File.WriteAllText(System.IO.Path.Combine(filePath, "tweakSettings.json"), contents);
-        }
-
-        [HarmonyPatch(typeof(XSettingsManager), "LoadSettings")]
-        [HarmonyPostfix]
-        public static void LoadWristStateSettings()
-        {
-            string filePath = Application.persistentDataPath + "/config/tweakSettings.json";
-
-            if (File.Exists(filePath))
+            try
             {
-                string json = File.ReadAllText(filePath);
+                string dirPath = GetConfigDir();
 
-                Settings = JsonUtility.FromJson<XSettings>(json);
+                if (!Directory.Exists(dirPath))
+                    Directory.CreateDirectory(dirPath);
+
+                string contents = JsonSerializer.Serialize(Settings, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(Path.Combine(dirPath, "tweakSettings.json"), contents);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed saving tweakSettings.json");
             }
         }
 
-        [System.Serializable]
+        [HarmonyPatch(typeof(SettingsStore), "Apply")]
+        [HarmonyPostfix]
+        public static void LoadWristStateSettings()
+        {
+            try
+            {
+                string dirPath = GetConfigDir();
+                string filePath = Path.Combine(dirPath, "tweakSettings.json");
+
+                if (File.Exists(filePath))
+                {
+                    string json = File.ReadAllText(filePath);
+                    Settings = JsonSerializer.Deserialize<XSettings>(json) ?? new XSettings();
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed loading tweakSettings.json");
+            }
+        }
+
         public class XSettings
         {
-            public bool IsPerformanceMonitorOpened = false;
-            public bool IsMediaPlayerOpened = false;
+            public bool IsPerformanceMonitorOpened { get; set; } = false;
+            public bool IsMediaPlayerOpened { get; set; } = false;
         }
     }
 }

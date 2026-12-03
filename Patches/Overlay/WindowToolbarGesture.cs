@@ -1,151 +1,116 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
+using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using UnityEngine;
-using uWindowCapture;
-using XSOverlay;
+using System.Reflection;
+using XSOverlay.Capture;
+using XSOverlay.Overlays.Content;
+using XSOverlay.Overlays.Content.Browser;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
-    [HarmonyPatch(typeof(Raycaster))]
+    [HarmonyPatch]
     internal class WindowToolbarGesture
     {
-        private class WindowData
-        {
-            public UwcWindow LastWindow;
-            public int ScrollIndex = 0;
-            public float NextScrollTime;
-        }
-        private static readonly ConditionalWeakTable<Unity_Overlay, WindowData> LastWindow = new();
+        private static readonly FieldInfo CaptureField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "capture");
+        private static readonly FieldInfo DesktopsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "desktops");
+        private static PropertyInfo sourcePropCache;
+        private static PropertyInfo SourceProp(object obj) => sourcePropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Source") : null);
 
-        [HarmonyPatch("Start")]
+        private static PropertyInfo getSourcesPropCache;
+        private static PropertyInfo GetSourcesProp(object obj) => getSourcesPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Sources") : null);
+
+        private static MethodInfo changeCaptureMethodCache;
+        private static MethodInfo ChangeCaptureMethod(object workspace, object window) =>
+            changeCaptureMethodCache ??= (workspace != null && window != null
+                ? (AccessTools.Method(workspace.GetType(), "ChangeCapture", [window.GetType(), typeof(CaptureSource), typeof(bool)])
+                   ?? AccessTools.Method(workspace.GetType(), "ChangeCapture"))
+                : null);
+
+        private static BrowserOverlay toolbarOverlay;
+        private static bool scrollWasActiveLastFrame;
+
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
         [HarmonyPostfix]
-        public static void ScrollWindowToolbarToChangeWindow(Raycaster __instance)
+        public static void CaptureToolbarOverlay(string name, BrowserOverlay __result)
         {
-            EventBridge.OnHandleScrolling += (ScrollAxis, normalizedPoint) =>
+            if (string.Equals(name, "WindowToolbar", StringComparison.OrdinalIgnoreCase))
+                toolbarOverlay = __result;
+        }
+
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
+        [HarmonyPostfix]
+        public static void HandleWindowToolbarScrolling(object __instance, ControllerPointer pointer)
+        {
+            if (!IsEnabled())
+                return;
+
+            IOverlayContent hovered = pointer.Hovered;
+            if (hovered is BrowserOverlay browser && browser == toolbarOverlay)
             {
-                if (!IsEnable()) return;
-
-                if (__instance.HoveringOverlay?.overlayName == "window.toolbar")
+                ActionValue scrollAction = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/Scroll", pointer.Hand);
+                if (scrollAction.Active)
                 {
-                    Unity_Overlay targetOverlay = Overlay_Manager.Instance.WindowToolbarMover.ParentOverlay;
+                    float scrollY = scrollAction.Value.Y;
+                    bool scrollActiveNow = Math.Abs(scrollY) > 0.4f;
 
-                    if (LastWindow.TryGetValue(targetOverlay, out WindowData Data))
+                    if (scrollActiveNow && !scrollWasActiveLastFrame)
                     {
-                        if (Math.Abs(ScrollAxis.y) > 0.3f)
+                        object captureObj = CaptureField?.GetValue(__instance);
+
+                        if (DesktopsField?.GetValue(__instance) is IDictionary desktops && desktops.Count > 0 && captureObj != null)
                         {
-                            if (Time.time >= Data.NextScrollTime)
+                            if (GetSourcesProp(captureObj)?.GetValue(captureObj) is IEnumerable sourcesEnum)
                             {
-                                Data.NextScrollTime = Time.time + 0.5f;
+                                List<CaptureSource> sources = [];
+                                foreach (var s in sourcesEnum)
+                                    if (s is CaptureSource cs && (cs.IsApplication || cs.IsDesktop)) sources.Add(cs);
 
-                                WindowComponentManager windowComponent = targetOverlay.overlayRootObject.GetComponentInChildren<WindowComponentManager>(true);
-                                Dictionary<int, UwcWindowList.WindowListItem?> currentWindowList = UwcWindowList.Instance.CurrentWindowList;
-                                int maxWindow = currentWindowList.Count;
-                                int scrollIndex = Data.ScrollIndex;
+                                if (sources.Count > 1)
+                                {
+                                    foreach (DictionaryEntry entry in desktops)
+                                    {
+                                        object desktopWindow = entry.Value;
+                                        if (desktopWindow != null)
+                                        {
+                                            CaptureSource currentSource = SourceProp(desktopWindow)?.GetValue(desktopWindow) as CaptureSource;
 
-                                if (maxWindow == 0) return;
+                                            if (currentSource != null)
+                                            {
+                                                int index = sources.FindIndex(s => s.Id == currentSource.Id);
+                                                if (index < 0) index = 0;
 
-                            startover:
-                                if (ScrollAxis.y < 0)
-                                    scrollIndex--;
-                                else
-                                    scrollIndex++;
+                                                if (scrollY > 0)
+                                                    index = (index + 1) % sources.Count;
+                                                else
+                                                    index = (index - 1 + sources.Count) % sources.Count;
 
-                                if (scrollIndex >= maxWindow)
-                                    scrollIndex = 0;
-                                else if (scrollIndex < 0)
-                                    scrollIndex = maxWindow - 1;
+                                                CaptureSource nextSource = sources[index];
+                                                Logger.Info($"Switching capture window to source ID: {nextSource.Id} ({nextSource.Title})");
 
-                                UwcWindowList.WindowListItem? targetItem = Enumerable.ElementAtOrDefault(currentWindowList.Values, scrollIndex);
-                                if (targetItem == null) return;
-                                int windowTargetId = targetItem.Value.id;
-
-                                if (windowTargetId == windowComponent.WindowAPI.window.id) // Same window
-                                    goto startover;
-
-                                windowComponent?.SetOverlayCaptureTarget(targetOverlay, windowTargetId);
+                                                ChangeCaptureMethod(__instance, desktopWindow)?.Invoke(__instance, [desktopWindow, nextSource, true]);
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                        else
-                            Data.NextScrollTime = 0f;
                     }
+
+                    scrollWasActiveLastFrame = scrollActiveNow;
                 }
-            };
-        }
-
-        [HarmonyPatch("SendCapturedPressClick")]
-        [HarmonyPrefix]
-        public static bool RightClickWindowToolbar(Raycaster __instance, int ___CapturedPressButton)
-        {
-            if (!IsEnable()) return true;
-            if (EventBridge.IsOverlayDesktpOrWindowCapture(__instance.HoveringOverlay)) return true;
-
-            if (___CapturedPressButton == 1) // Right Click
-                if (__instance.HoveringOverlay?.overlayName == "window.toolbar")
-                {
-                    Unity_Overlay targetOverlay = Overlay_Manager.Instance.WindowToolbarMover.ParentOverlay;
-
-                    if (LastWindow.TryGetValue(targetOverlay, out WindowData Data))
-                    {
-                        WindowComponentManager windowComponent = targetOverlay.overlayRootObject.GetComponentInChildren<WindowComponentManager>(true);
-                        windowComponent.SetOverlayCaptureTarget(targetOverlay, Data.LastWindow);
-
-                        return false;
-                    }
-                }
-
-            return true;
-        }
-
-        [HarmonyPatch(typeof(WindowComponentManager), nameof(WindowComponentManager.SetOverlayCaptureTarget), [typeof(Unity_Overlay), typeof(int)]), HarmonyPatch(typeof(WindowComponentManager), nameof(WindowComponentManager.SetOverlayCaptureTarget), [typeof(Unity_Overlay), typeof(UwcWindow)])]
-        [HarmonyPrefix]
-        public static void RememberCaptureTarget(WindowComponentManager __instance, Unity_Overlay overlay, Unity_Overlay ___ThisOverlay)
-        {
-            if (!IsEnable()) return;
-
-            if (!(___ThisOverlay != overlay))
-            {
-                if (LastWindow.TryGetValue(overlay, out WindowData Data))
-                    Data.LastWindow = __instance.WindowAPI.window;
                 else
-                {
-                    LastWindow.Add(overlay, new WindowData
-                    {
-                        LastWindow = __instance.WindowAPI.window,
-                    });
-                }
+                    scrollWasActiveLastFrame = false;
             }
         }
 
-        [HarmonyPatch(typeof(WindowComponentManager), nameof(WindowComponentManager.SetOverlayCaptureTarget), [typeof(Unity_Overlay), typeof(int)]), HarmonyPatch(typeof(WindowComponentManager), nameof(WindowComponentManager.SetOverlayCaptureTarget), [typeof(Unity_Overlay), typeof(UwcWindow)])]
-        [HarmonyPostfix]
-        public static void SetScrollIndexFromSelectedWindow(WindowComponentManager __instance, Unity_Overlay overlay, Unity_Overlay ___ThisOverlay)
-        {
-            if (!IsEnable()) return;
-
-            if (!(___ThisOverlay != overlay))
-            {
-                Dictionary<int, UwcWindowList.WindowListItem?> currentWindowList = UwcWindowList.Instance.CurrentWindowList;
-                int windowTargetId = __instance.WindowAPI.window?.id ?? 0;
-                int scrollIndex = Enumerable.TakeWhile(currentWindowList.Values, item => item == null || item.Value.id != windowTargetId).Count();
-
-                if (LastWindow.TryGetValue(overlay, out WindowData Data))
-                    Data.ScrollIndex = scrollIndex;
-                else
-                {
-                    LastWindow.Add(overlay, new WindowData
-                    {
-                        LastWindow = __instance.WindowAPI.window,
-                        ScrollIndex = scrollIndex
-                    });
-                }
-            }
-        }
-
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.WindowToolbarGesture.Value;
         }

@@ -1,80 +1,84 @@
-﻿using HarmonyLib;
-using System.Collections;
-using UnityEngine;
-using XSOverlay;
-using xsoverlay_tweak.Utils;
+using HarmonyLib;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Haptic
 {
     internal class ToggleEditModeHaptic
     {
-        private static Coroutine HapticCoroutine;
+        private static CancellationTokenSource hapticCts;
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
         [HarmonyPostfix]
-        public static void InitializeEvents()
+        public static void PlayHapticOnSetEditMode(bool enabled)
         {
-            XSOEventSystem.OnToggleLayoutMode += (IsShow) =>
-            {
-                if (!IsEnable()) return;
+            if (!IsEnabled())
+                return;
 
-                if (HapticCoroutine != null)
-                    Plugin.Instance.StopCoroutine(HapticCoroutine);
-
-                if (IsShow)
-                    HapticCoroutine = Plugin.Instance.StartCoroutine(PlayShowHaptic());
-                else
-                    HapticCoroutine = Plugin.Instance.StartCoroutine(PlayHideHaptic());
-            };
+            if (enabled)
+                PlayShowHapticAsync();
+            else
+                PlayHideHapticAsync();
         }
 
-        private static IEnumerator PlayShowHaptic()
+        private static async void PlayShowHapticAsync()
         {
-            float strength = 0.01f;
-            var wait = new WaitForSecondsRealtime(0.01f);
+            hapticCts?.Cancel();
+            hapticCts = new CancellationTokenSource();
+            CancellationToken token = hapticCts.Token;
 
-            while (strength < 0.4f)
+            try
             {
-                AdvancedHaptics.Rumble(true, 0f, 320f, strength);
-                AdvancedHaptics.Rumble(false, 0f, 320f, strength);
+                float strength = 0.01f;
+                while (strength < 0.4f)
+                {
+                    if (token.IsCancellationRequested)
+                        return;
 
-                yield return wait;
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 5000, strength);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 5000, strength);
 
-                strength += 0.035f;
+                    await Task.Delay(10, token);
+                    strength += 0.035f;
+                }
+
+                if (!token.IsCancellationRequested)
+                {
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 5000, 1.0f);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 5000, 1.0f);
+                }
             }
-
-            AdvancedHaptics.Rumble(true, 0f, 320f, 1f);
-            AdvancedHaptics.Rumble(false, 0f, 320f, 1f);
-
-            HapticCoroutine = null;
+            catch (OperationCanceledException) { }
         }
 
-        private static IEnumerator PlayHideHaptic()
+        private static async void PlayHideHapticAsync()
         {
-            var wait = new WaitForSecondsRealtime(0.1f);
+            hapticCts?.Cancel();
+            hapticCts = new CancellationTokenSource();
+            CancellationToken token = hapticCts.Token;
 
-            AdvancedHaptics.Rumble(true, 0f, 320f, 1f);
-            AdvancedHaptics.Rumble(false, 0f, 320f, 1f);
+            try
+            {
+                float[] strengths = [1.0f, 0.5f, 0.3f, 0.1f];
+                foreach (float strength in strengths)
+                {
+                    if (token.IsCancellationRequested)
+                        return;
 
-            yield return wait;
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 5000, strength);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 5000, strength);
 
-            AdvancedHaptics.Rumble(true, 0f, 320f, 0.5f);
-            AdvancedHaptics.Rumble(false, 0f, 320f, 0.5f);
-
-            yield return wait;
-
-            AdvancedHaptics.Rumble(true, 0f, 320f, 0.3f);
-            AdvancedHaptics.Rumble(false, 0f, 320f, 0.3f);
-
-            yield return wait;
-
-            AdvancedHaptics.Rumble(true, 0f, 320f, 0.1f);
-            AdvancedHaptics.Rumble(false, 0f, 320f, 0.1f);
-
-            HapticCoroutine = null;
+                    await Task.Delay(100, token);
+                }
+            }
+            catch (OperationCanceledException) { }
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.ToggleEditModeHaptic.Value;
         }

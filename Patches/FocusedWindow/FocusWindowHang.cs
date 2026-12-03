@@ -1,10 +1,9 @@
-﻿using Cysharp.Threading.Tasks;
-using HarmonyLib;
+﻿using HarmonyLib;
 using System;
 using System.Threading;
-using XSOverlay;
-using xsoverlay_tweak.Patches.Mouse;
-using xsoverlay_tweak.Utils.EventBridge;
+using System.Threading.Tasks;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils;
 using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
@@ -14,25 +13,34 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         private static IntPtr hookHandle;
         private static WinEventDelegate hookDelegate;
         private static CancellationTokenSource pollingCts; // Added to manage the background loop lifetime
+        private static bool isInitialized;
+        private static bool isEditModeEnabled;
 
         private static event Action<bool> OnFocusedWindowChanged;
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
         [HarmonyPostfix]
-        public static void ListenForHangChanges()
+        public static void ListenForHangChanges(bool enabled)
         {
+            isEditModeEnabled = enabled;
+            EnsureInitialized();
+
+            if (enabled && IsEnabled())
+                DoTask();
+        }
+
+        private static void EnsureInitialized()
+        {
+            if (isInitialized) return;
+
+            isInitialized = true;
+
             XConfig.FocusWindowHang.SettingChanged += (sender, args) =>
             {
-                if (IsEnable())
+                if (IsEnabled())
                     SetupHook();
                 else
                     ShutdownHook();
-            };
-
-            XSOEventSystem.OnToggleLayoutMode += async (IsShow) =>
-            {
-                if (IsEnable())
-                    DoTask();
             };
 
             OnFocusedWindowChanged += (isHanging) =>
@@ -41,7 +49,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                     DoTask();
             };
 
-            if (IsEnable())
+            if (IsEnabled())
                 SetupHook();
 
             AppDomain.CurrentDomain.ProcessExit += (s, e) => ShutdownHook();
@@ -50,63 +58,69 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         /// <summary>
         /// Centralized logic to strip input priority and invoke Task View if a window hangs
         /// </summary>
-        private static void DoTask()
+        private static async void DoTask()
         {
-            bool inActive = EventBridge.IsHoverAnyDesktopOrWindowCapture() || Overlay_Manager.Instance.editMode;
-
-            if (inActive && !PhysicalMouseDetector.IsPhysicalMovement)
+            if (IsInactiveContext(isEditModeEnabled))
             {
-                XSTools.ExecuteOnMainThread(async () =>
+                bool confirmed = true;
+                IntPtr hwnd = GetForegroundWindow();
+
+                for (int i = 0; i < 3; i++) // Make sure the app is not just loading
                 {
-                    bool confirmed = true;
-                    IntPtr hwnd = GetForegroundWindow();
+                    await Task.Delay(300);
 
-                    for (int i = 0; i < 3; i++) // Make sure the app is not just loading
+                    if (!IsHungAppWindow(hwnd))
                     {
-                        await UniTask.Delay(300);
-
-                        if (!IsHungAppWindow(hwnd))
-                        {
-                            confirmed = false;
-                            break;
-                        }
+                        confirmed = false;
+                        break;
                     }
+                }
 
-                    if (confirmed)
-                        if (hwnd == GetForegroundWindow()) // Make sure the window is still the same
+                if (confirmed)
+                    if (hwnd == GetForegroundWindow()) // Make sure the window is still the same
+                    {
+                        switch (XConfig.FocusWindowElevated.Value)
                         {
-                            switch (XConfig.FocusWindowElevated.Value)
-                            {
-                                case 1: // Task View
-                                    await ShowWindowsTaskView();
+                            case 1: // Task View
+                                await ShowWindowsTaskView();
 
-                                    if (IsCurrentWindowHanging())
-                                        ShellStartMenu();
-
-                                    break;
-                                case 2: // Start menu
+                                if (IsCurrentWindowHanging())
                                     ShellStartMenu();
 
-                                    break;
-                            }
+                                break;
+                            case 2: // Start menu
+                                ShellStartMenu();
+
+                                break;
                         }
-                });
+                    }
             }
         }
 
         /// <summary>
         /// Background polling loop to catch windows that hang *while* already focused.
         /// </summary>
-        private static async UniTaskVoid StartHangPolling(CancellationToken token)
+        private static async Task StartHangPolling(CancellationToken token)
         {
             while (!token.IsCancellationRequested)
             {
-                await UniTask.Delay(1000, cancellationToken: token);
-
-                if (IsCurrentWindowHanging())
+                try
                 {
-                    DoTask();
-                    await UniTask.Delay(3000, cancellationToken: token);
+                    await Task.Delay(1000, token);
+
+                    if (IsCurrentWindowHanging())
+                    {
+                        DoTask();
+                        await Task.Delay(3000, token);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error($"Error in StartHangPolling: {ex.Message}");
                 }
             }
         }
@@ -138,7 +152,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
             // Start Polling Loop
             pollingCts = new CancellationTokenSource();
-            StartHangPolling(pollingCts.Token).Forget();
+            _ = StartHangPolling(pollingCts.Token);
         }
 
         private static void ShutdownHook()
@@ -158,7 +172,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             hookDelegate = null;
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.FocusWindowHang.Value != 0;
         }

@@ -1,53 +1,64 @@
-﻿using HarmonyLib;
-using UnityEngine;
-using XSOverlay;
-using xsoverlay_tweak.Patches.Pointer;
+using HarmonyLib;
+using System;
+using System.Runtime.CompilerServices;
+using XSOverlay.Overlays.Content;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Cursor
 {
+    [HarmonyPatch]
     internal class HandleScrolling
     {
-        private static float ____horizontalTicks;
-        private static readonly float scrollClicksPerSecond = 25f;
+        private static readonly ConditionalWeakTable<ControllerPointer, ScrollMotion> HorizontalScrollMotions = [];
 
-        [HarmonyPatch(typeof(Raycaster), "HandleScrolling")]
-        [HarmonyPrefix]
-        public static bool FixScrollingSpeed(Raycaster __instance, MouseInputDevice ___InputDevice, Vector2 ___CursorUVNormalized)
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
+        [HarmonyPostfix]
+        public static void HandleHorizontalScrolling(ControllerPointer pointer)
         {
-            if (!IsEnable()) return true;
+            if (!IsEnabled() || pointer == null)
+                return;
 
-            float scrollX = ___InputDevice.Scroll.axis.x; // horizontal (x) from the input device
-            float absX = Mathf.Abs(scrollX);
-
-            // If X axe are inside the deadzone, or click engine is broken, stop processing
-            float deadzone = 0.01f;
-            if ((absX <= deadzone) || (float)scrollClicksPerSecond <= 0f)
-                return true;
-
-            // Two handed mode enable fix scrolling non current hand
-            if (TwoHandedMode.IsEnable() && !EventBridge.IsActiveHand(__instance, true))
-                return false;
-
-            float baseScrollSpeed = XSettingsManager.Instance.Settings.ScrollSpeed;
-            float scrollFactor = baseScrollSpeed / RefreshRate.HMDRefreshRate;
-
-            if (EventBridge.IsOverlayDesktpOrWindowCapture(__instance.HoveringOverlay))
+            IOverlayContent overlayContent = pointer.VisualTarget ?? pointer.InteractionTarget;
+            if (overlayContent == null || overlayContent.Input == null)
             {
-                // Handle Horizontal Scrolling
-                ____horizontalTicks += absX * (float)scrollClicksPerSecond * scrollFactor;
-                int horizontalTicks = (int)____horizontalTicks;
-                if (horizontalTicks > 0)
-                {
-                    ____horizontalTicks -= horizontalTicks;
-                    InputManager.sim.Mouse.HorizontalScroll(((scrollX > 0f) ? 1 : -1) * horizontalTicks);
-                }
+                if (HorizontalScrollMotions.TryGetValue(pointer, out ScrollMotion motion))
+                    motion.Reset();
+                return;
             }
 
-            return true;
+            ActionValue scrollAction = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/Scroll", pointer.Hand);
+            if (!scrollAction.Active)
+            {
+                if (HorizontalScrollMotions.TryGetValue(pointer, out ScrollMotion motion))
+                    motion.Reset();
+                return;
+            }
+
+            float scrollX = scrollAction.Value.X;
+            float scrollY = scrollAction.Value.Y;
+
+            // Prevent vertical and horizontal from scrolling at the same time (prioritize dominant axis)
+            if (Math.Abs(scrollX) > Math.Abs(scrollY) && Math.Abs(scrollX) > 0.02f)
+            {
+                float scrollSpeed = XSOverlayHelper.Settings?.ScrollSpeed ?? 0.5f;
+
+                ScrollMotion motion = HorizontalScrollMotions.GetOrCreateValue(pointer);
+                int ticks = motion.Sample(scrollX, scrollSpeed, 0.016f, overlayContent is XSOverlay.Overlays.Content.Desktop.DesktopOverlay);
+
+                if (ticks != 0)
+                    overlayContent.Input.Mouse(XSOverlay.Platform.MouseAction.Wheel, 0, 0, XSOverlay.Platform.MouseButton.Left, 1, ticks, 0, 0U);
+            }
+            else
+            {
+                if (HorizontalScrollMotions.TryGetValue(pointer, out ScrollMotion motion))
+                    motion.Reset();
+            }
         }
 
-        public static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.HandleScrolling.Value;
         }

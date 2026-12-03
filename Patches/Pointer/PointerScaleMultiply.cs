@@ -1,33 +1,25 @@
-﻿using HarmonyLib;
-using XSOverlay;
+using HarmonyLib;
+using XSOverlay.Overlays.Interaction;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
-    [HarmonyPatch(typeof(UI_RelativeTransformManipulator))]
+    [HarmonyPatch]
     internal class PointerScaleMultiply
     {
-        private static readonly AccessTools.FieldRef<UI_RelativeTransformManipulator, float> ScaleMultiplierRef = AccessTools.FieldRefAccess<UI_RelativeTransformManipulator, float>("scaleMultiplier");
-
-        [HarmonyPatch("Start")]
-        [HarmonyPostfix]
-        public static void Start(UI_RelativeTransformManipulator __instance)
+        [HarmonyPatch(typeof(PointerArtwork), "Update")]
+        [HarmonyPrefix]
+        public static void SetPointerScale(ref float scale)
         {
-            XConfig.PointerScaleMultiply.SettingChanged += (sender, args) =>
-            {
-                ScaleMultiplierRef(__instance) = GetScale();
-            };
+            if (!IsEnabled()) return;
+
+            float multiplier = XConfig.PointerScaleMultiply.Value / 100f;
+            scale *= multiplier;
         }
 
-        [HarmonyPatch("OnSetPointerScale")]
-        [HarmonyPostfix]
-        public static void OnSetPointerScale(ref float ___scaleMultiplier)
+        private static bool IsEnabled()
         {
-            ___scaleMultiplier = GetScale();
-        }
-
-        public static float GetScale()
-        {
-            return XSettingsManager.Instance.Settings.PointerScale * (XConfig.PointerScaleMultiply.Value / 100f);
+            return XConfig.PointerScaleMultiply.Value > 0;
         }
     }
 }

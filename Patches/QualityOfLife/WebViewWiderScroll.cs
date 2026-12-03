@@ -1,107 +1,77 @@
-﻿using HarmonyLib;
-using System.Collections.Generic;
-using System.Threading.Tasks;
-using XSOverlay;
-using XSOverlay.WebApp;
+using HarmonyLib;
+using System;
+using XSOverlay.Browser;
+using XSOverlay.Overlays.Content.Browser;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.QualityOfLife
 {
     internal class WebViewWiderScroll
     {
-        private static readonly List<OverlayWebView> WebViews = [];
+        private const string StyleId = "xso-tweak-scrollbar";
+        private static BrowserOverlay settingsOverlay;
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
-        [HarmonyPostfix]
-        public static void InitializeEvents()
-        {
-            // Listen to edit mode change
-            XConfig.WebViewWiderScroll.SettingChanged += (sender, args) =>
-            {
-                foreach (OverlayWebView item in WebViews)
-                {
-                    if (IsEnable())
-                        AddCSS(item);
-                    else
-                        RemoveCSS(item);
-                }
-            };
-        }
-
-        [HarmonyPatch(typeof(Overlay_Manager), "OnRegisterWebviewOverlay")]
-        [HarmonyPostfix]
-        public static void WebviewWindowSettingsLoaded(OverlayWebView wv)
-        {
-            if (!IsEnable()) return;
-
-            if (wv.UserInterfaceSelection == OverlayWebView.UserInterfacePaths.Settings || wv.UserInterfaceSelection == OverlayWebView.UserInterfacePaths.WindowSettings)
-            {
-                wv.WebViewReady += (IWebView) =>
-                {
-                    Task.Run(async () =>
-                    {
-                        await Task.Delay(1000);
-
-                        if (!WebViews.Contains(wv))
-                            WebViews.Add(wv);
-
-                        AddCSS(wv);
-                    });
-                };
-            }
-        }
-
-        public static void AddCSS(OverlayWebView wv)
-        {
-            string styleId = GetStyleId();
-            string jsCode = string.Format(@"
-            (function() {{
-                if (!document.head) return 'ERROR: No Head';
-                const id = '{0}';
+        private const string CssJs = @"
+            (function() {
+                if (!document.head) return;
+                const id = '" + StyleId + @"';
                 let style = document.getElementById(id);
-                if (!style) {{
+                if (!style) {
                     style = document.createElement('style');
                     style.id = id;
                     document.head.appendChild(style);
-                }}
-                style.innerHTML = `
-                    ::-webkit-scrollbar {{
-				        width: 17px;
-			        }}
+                }
+                style.textContent = `
+                    ::-webkit-scrollbar {
+                        width: 17px !important;
+                    }
                 `;
-                return 'SUCCESS: Applied ' + id;
-            }})();", styleId);
+            })();";
 
-            wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
-            {
-                //Plugin.Logger.LogError($"[{wv.UserInterfaceSelection}] {result}");
-            });
-        }
-
-        public static void RemoveCSS(OverlayWebView wv)
-        {
-            string styleId = GetStyleId();
-            string jsCode = $@"
-            (function() {{
-                const style = document.getElementById('{styleId}');
-                if (style) {{
+        private const string UndoJs = @"
+            (function() {
+                const style = document.getElementById('" + StyleId + @"');
+                if (style) {
                     style.remove();
-                    return 'SUCCESS: Removed ' + '{styleId}';
-                }}
-                return 'SUCCESS: Not found';
-            }})();";
+                }
+            })();";
 
-            wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
-            {
-                //Plugin.Logger.LogError($"[{wv.UserInterfaceSelection}] {result}");
-            });
-        }
-
-        private static string GetStyleId()
+        static WebViewWiderScroll()
         {
-            return "xso-tweak-scrollbar";
+            XConfig.WebViewWiderScroll?.SettingChanged += (sender, args) =>
+            {
+                ApplyOrRemoveWiderScroll();
+            };
         }
 
-        private static bool IsEnable()
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
+        [HarmonyPostfix]
+        public static void CaptureBrowserOverlayOnOpen(string name, BrowserOverlay __result)
+        {
+            if (string.Equals(name, "Settings", StringComparison.OrdinalIgnoreCase))
+            {
+                settingsOverlay = __result;
+                ApplyOrRemoveWiderScroll();
+            }
+        }
+
+        public static void ApplyOrRemoveWiderScroll()
+        {
+            IBrowserSession session = settingsOverlay.Browser;
+            if (session == null) return;
+
+            bool enable = IsEnabled();
+            string key = enable ? "WiderScroll_Inject" : "WiderScroll_Remove";
+
+            if (enable) JsExecutor.ResetKey(session, "WiderScroll_Remove");
+            else JsExecutor.ResetKey(session, "WiderScroll_Inject");
+
+            string script = enable ? CssJs : UndoJs;
+            JsExecutor.ExecuteOnce(session, key, script, delayMs: 500, logTag: "WebViewWiderScroll");
+        }
+
+        private static bool IsEnabled()
         {
             return XConfig.WebViewWiderScroll.Value;
         }

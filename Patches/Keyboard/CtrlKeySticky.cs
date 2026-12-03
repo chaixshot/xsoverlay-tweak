@@ -1,48 +1,57 @@
-﻿using HarmonyLib;
-using Newtonsoft.Json;
+using HarmonyLib;
 using System.Collections.Generic;
-using XSOverlay;
-using XSOverlay.WebApp;
-using XSOverlay.Websockets.API;
+using XSOverlay.Keyboard.Layouts;
+using XSOverlay.Platform.Windows.Keyboard;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Keyboard
 {
-    [HarmonyPatch(typeof(ApiHandler))]
     internal class CtrlKeySticky
     {
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
-        [HarmonyPrefix]
-        public static void ListenCofigChange()
+        [HarmonyPatch(typeof(WindowsKeyboardLayout), nameof(WindowsKeyboardLayout.GetKeyboardLayoutInfo), [typeof(string), typeof(int), typeof(bool), typeof(nint)])]
+        [HarmonyPostfix]
+        public static void MakeControlKeyDoubleTappableOnLayoutInfo(KeyboardApiObject __result)
         {
-            XConfig.CtrlKeySticky.SettingChanged += (sender, args) =>
-            {
-                ServerClientBridge.Instance.Api.Commands["OnRequestKeyboardLayout"]("", "", "");
-            };
+            SetCtrlDoubleTappable(__result);
         }
 
-        [HarmonyPatch(typeof(ApiHandler), "OnRequestKeyboardLayout")]
-        [HarmonyPrefix]
-        public static bool HandleCtrlKeySticky(ApiHandler __instance, string sender)
+        private static void SetCtrlDoubleTappable(KeyboardApiObject apiObj)
         {
-            KeyboardApiObject keyboardInfo = KeyboardHelper.GetKeyboardLayoutInfo();
+            bool enable = IsEnabled();
+            ProcessKeyGroup(apiObj.mainKeys, enable);
+            ProcessKeyGroup(apiObj.navigationKeys, enable);
+            ProcessKeyGroup(apiObj.minimalNavigationKeys, enable);
+            ProcessKeyGroup(apiObj.numpadKeys, enable);
+        }
 
-            foreach (List<KeyboardKey> keyboardKeys in keyboardInfo.mainKeys)
+        private static void ProcessKeyGroup(List<List<KeyboardKey>> group, bool enable)
+        {
+            if (group == null)
+                return;
+
+            foreach (List<KeyboardKey> row in group)
             {
-                foreach (KeyboardKey key in keyboardKeys)
+                if (row == null)
+                    continue;
+
+                foreach (KeyboardKey key in row)
                 {
-                    if (key.keycode == "LCONTROL" || key.keycode == "RCONTROL")
-                        key.isDoubleTappable = IsEnable();
+                    if (key != null && IsControlKey(key.keycode))
+                        key.isDoubleTappable = enable;
                 }
             }
-
-            string data2 = JsonConvert.SerializeObject(keyboardInfo);
-
-            __instance.SendMessage("UpdateKeyboardLayout", data2, null, sender);
-
-            return false;
         }
 
-        private static bool IsEnable()
+        private static bool IsControlKey(string keycode)
+        {
+            if (string.IsNullOrEmpty(keycode))
+                return false;
+
+            string upper = keycode.ToUpperInvariant();
+            return upper == "LCONTROL" || upper == "RCONTROL" || upper == "CONTROL" || upper == "CTRL";
+        }
+
+        private static bool IsEnabled()
         {
             return XConfig.CtrlKeySticky.Value;
         }

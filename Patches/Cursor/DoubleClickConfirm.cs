@@ -1,98 +1,121 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using UnityEngine;
-using XSOverlay;
-using xsoverlay_tweak.Utils;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Cursor
 {
-    [HarmonyPatch(typeof(Raycaster))]
     internal class DoubleClickConfirm
     {
-        public static readonly Action<Raycaster, bool> AnimateCursorHold = AccessTools.MethodDelegate<Action<Raycaster, bool>>(AccessTools.Method(typeof(Raycaster), "AnimateCursorHold"));
+        [DllImport("user32.dll")]
+        private static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, int dwExtraInfo);
 
-        private static Vector2 lastDesktopCoordinates = new();
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetCursorPos(int x, int y);
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
+        private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+        private const uint MOUSEEVENTF_LEFTUP = 0x0004;
+        private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
+        private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
+        private const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020;
+        private const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
+
+        private static Vector2 lastDesktopCoordinates = Vector2.Zero;
+
+        private static bool subscribed = false;
+
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "PrepareStartup")]
         [HarmonyPostfix]
-        public static void ListenDoubleClick()
+        public static void Init()
         {
-            Clicker.OnClick += (instance, ref desktopCoordinate, button, holdingTouch, isDoubleClickWin, isDoubleClickXSO) =>
-            {
-                if (!IsEnable()) return;
+            if (subscribed)
+                return;
+            subscribed = true;
 
-                // Cache the cursor position and set it back when double-clicking to avoid hand movement jitter
+            Clicker.OnClick += (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool holdingTouch, bool isDoubleClickWin, bool isDoubleClickXSO) =>
+            {
+                if (!IsEnabled())
+                    return;
+
                 if (isDoubleClickWin || isDoubleClickXSO)
                 {
-                    desktopCoordinate = lastDesktopCoordinates;
-                    MouseOperations.SetCursorPosition((int)lastDesktopCoordinates.x, (int)lastDesktopCoordinates.y);
+                    SetCursorPos((int)lastDesktopCoordinates.X, (int)lastDesktopCoordinates.Y);
 
                     if (!isDoubleClickWin)
-                        ExtraDoubleClick(instance, button, holdingTouch, lastDesktopCoordinates);
+                        ExtraDoubleClickAsync(instance, button, holdingTouch, lastDesktopCoordinates);
                 }
                 else if (!holdingTouch)
                     lastDesktopCoordinates = desktopCoordinate;
             };
         }
 
-        // Separate async helper method to handle the delay and execution without ref/out parameters
-        private static async void ExtraDoubleClick(Raycaster instance, int button, bool holdingTouch, Vector2 desktopCoord)
+        private static async void ExtraDoubleClickAsync(ControllerPointer instance, int button, bool holdingTouch, Vector2 desktopCoord)
         {
             await Task.Delay(Clicker.WinDoubleClickTime);
-            MouseOperations.SetCursorPosition((int)desktopCoord.x, (int)desktopCoord.y);
-            AdvancedHaptics.Rumble((DesktopCursorManager.Instance.GetCurrentInputDevice().HapticDeviceName == Raycaster.HapticDevice.Left), 0.001f, 320f, 0.2f);
+            SetCursorPos((int)desktopCoord.X, (int)desktopCoord.Y);
 
-            if (!holdingTouch) // Handle standard double-clicking (SendCapturedPressClick)
+            float strength = Math.Clamp(XConfig.DoubleClickHaptic.Value / 100f, 0f, 1f);
+            HapticFeedback.Pulse(XSOverlayHelper.Runtime, instance.Hand, 3000, strength);
+
+            if (!holdingTouch)
             {
                 switch (button)
                 {
                     case 0: // Left
-                        InputManager.sim.Mouse.LeftButtonDoubleClick();
+                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
                         break;
-                    case 1: // Rig
-                        InputManager.sim.Mouse.RightButtonDoubleClick();
+                    case 1: // Middle
+                        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0);
                         break;
-                    case 2: // Middle
-                        InputManager.sim.Mouse.MiddleButtonClick();
-                        InputManager.sim.Mouse.MiddleButtonClick();
+                    case 2: // Right
+                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
                         break;
                 }
             }
-            else // Handle double-clicking and hold (SendCapturedPressDown)
+            else
             {
-                AnimateCursorHold(instance, false);
-
                 switch (button)
                 {
-                    case 0: // Left
-                        MouseOperations.LMouseUp(InputManager.sim);
-                        MouseOperations.LMouseDown(InputManager.sim);
-                        MouseOperations.LMouseUp(InputManager.sim);
-                        MouseOperations.LMouseDown(InputManager.sim);
+                    case 0: // Left (Hold & Double Click)
+                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
                         break;
-
-                    case 1: // Right
-                        MouseOperations.RMouseUp(InputManager.sim);
-                        MouseOperations.RMouseDown(InputManager.sim);
-                        MouseOperations.RMouseUp(InputManager.sim);
-                        MouseOperations.RMouseDown(InputManager.sim);
+                    case 1: // Middle
+                        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0);
                         break;
-
-                    case 2: // Middle
-                        MouseOperations.MMouseUp(InputManager.sim);
-                        MouseOperations.MMouseDown(InputManager.sim);
-                        MouseOperations.MMouseUp(InputManager.sim);
-                        MouseOperations.MMouseDown(InputManager.sim);
+                    case 2: // Right
+                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
                         break;
                 }
             }
         }
 
-        public static bool IsEnable()
+        public static bool IsEnabled()
         {
-            return XConfig.DoubleClickConfirm.Value && XSettingsManager.Instance.Settings.InputMethod == InputMethods.EmulateMouse;
+            return XConfig.DoubleClickConfirm.Value && XSOverlayHelper.Settings.InputMethod == 1;
         }
     }
 }

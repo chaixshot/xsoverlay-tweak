@@ -1,542 +1,721 @@
-﻿using HarmonyLib;
+using HarmonyLib;
+using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
+using System.Numerics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
-using UnityEngine;
-using Valve.Newtonsoft.Json;
-using Valve.Newtonsoft.Json.Linq;
-using Valve.VR;
-using XSOverlay;
-using XSOverlay.WebApp;
-using XSOverlay.Websockets.API;
+using System.Text.Json.Nodes;
+using XSOverlay.Browser;
+using XSOverlay.Overlays.Content;
+using XSOverlay.Overlays.Content.Browser;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.Overlays.Layouts;
+using XSOverlay.Overlays.Tracking;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
+    [HarmonyPatch]
     internal class OverlayAttachSmooth
     {
         public class SmoothData
         {
-            public Vector3 Position;
-            public Quaternion Rotation;
-
+            public Matrix4x4 SmoothedMatrix;
             public bool WasSmooth = false;
-            public bool IsChildOverlay = false;
-
             public bool IsMoving = false;
+            public bool WasHeld = false;
             public bool IsSmooth = true;
             public bool LockRoll = true;
-            public bool LockHover = false;
+            public bool LockHover = true;
             public int DistThreshold = 0;
             public int AngleThreshold = 0;
             public int StopThreshold = 5;
-        }
-        public static readonly ConditionalWeakTable<Unity_Overlay, SmoothData> OverlayStatus = new();
-
-        private static bool IsRecenter = false;
-        private static Coroutine RecenterCoroutine;
-
-        [HarmonyPatch(typeof(Overlay_Manager), nameof(Overlay_Manager.CreateNewOverlayWindow))]
-        [HarmonyPostfix]
-        public static void CaptureOverlaySpawned(Unity_Overlay ___currOverlay)
-        {
-            if (!IsEnable()) return;
-
-            if (!OverlayStatus.TryGetValue(___currOverlay, out _))
-                OverlayStatus.Add(___currOverlay, new());
-        }
-
-        [HarmonyPatch(typeof(Unity_Overlay), "Start")]
-        [HarmonyPostfix]
-        public static void OverlayOverlaySpawned(Unity_Overlay __instance)
-        {
-            if (!IsEnable()) return;
-
-            if (__instance.overlayName.Equals("window.settings") || __instance.overlayName.Equals("window.toolbar"))
-                if (!OverlayStatus.TryGetValue(__instance, out _))
-                    OverlayStatus.Add(__instance, new() { IsChildOverlay = true });
-        }
-
-        [HarmonyPatch(typeof(Unity_Overlay), "UpdateOverlay")]
-        [HarmonyPostfix]
-        public static void UpdateSmoothMovement(Unity_Overlay __instance)
-        {
-            if (!IsEnable()) return;
-            if (!ShouldDoSmooth(__instance)) return;
-
-            if (!OverlayStatus.TryGetValue(__instance, out var Data)) return;
-
-            GameObject impostor = __instance.WorldSpaceSceneImpostor;
-            if (impostor == null)
-            {
-                __instance.SetUpWorldSpaceAttachedDummy();
-                impostor = __instance.WorldSpaceSceneImpostor;
-                if (impostor == null) return;
-            }
-
-            Transform target = impostor.transform;
-
-            Unity_Overlay parentOverlay = null;
-            SmoothData parentData = null;
-
-            if (Data.IsChildOverlay)
-            {
-                parentOverlay = Overlay_Manager.Instance.WindowToolbarMover.ParentOverlay;
-                if (parentOverlay != null)
-                {
-                    OverlayStatus.TryGetValue(parentOverlay, out parentData);
-                }
-            }
-
-            if (parentData != null)
-            {
-                Data.IsMoving = parentData.IsMoving;
-                Data.IsSmooth = parentData.IsSmooth;
-                Data.LockRoll = parentData.LockRoll;
-
-                if (Data.IsSmooth || Data.LockRoll)
-                {
-                    // Child overlays inherit smoothing from their parent. Since they are separate objects 
-                    // in the Unity scene, we derive a "smoothed tracking origin" from the parent window's 
-                    // smoothed state to calculate where the child should be in world space.
-
-                    // This ensures the child stays perfectly pinned to the parent even when the parent 
-                    // has settled into a smoothed position (IsMoving is false).
-                    Quaternion smoothedTrackingRot = parentData.Rotation * Quaternion.Inverse(parentOverlay.transform.rotation);
-                    Vector3 smoothedTrackingPos = parentData.Position - (smoothedTrackingRot * parentOverlay.transform.position);
-                    Data.Position = smoothedTrackingPos + (smoothedTrackingRot * __instance.transform.position);
-                    Data.Rotation = smoothedTrackingRot * __instance.transform.rotation;
-                }
-            }
-
-            if (Data.IsSmooth || Data.LockRoll)
-            {
-                if (!Data.WasSmooth || __instance.QueuedToForcePositionUpdate)
-                {
-                    Data.Position = target.position;
-                    Data.Rotation = target.rotation;
-                    Data.WasSmooth = true;
-                }
-
-                Quaternion targetRotation = target.rotation;
-                if (Data.LockRoll)
-                    targetRotation = Quaternion.LookRotation(targetRotation * Vector3.forward, Vector3.up);
-
-                if (Data.IsSmooth)
-                {
-                    if (!Data.IsChildOverlay)
-                    {
-                        // Logic derived from Raycaster.Grab: Determine if we follow the target or wait for threshold.
-                        float dist = Vector3.Distance(Data.Position, target.position);
-                        float angle = Quaternion.Angle(Data.Rotation, targetRotation);
-
-                        if (__instance.IsHeld || (parentOverlay != null && parentOverlay.IsHeld))
-                            Data.IsMoving = true;
-                        else if (Data.LockHover && EventBridge.GetCurrentHoveringOverlay() == __instance)
-                            Data.IsMoving = false;
-                        else if (dist > (EventBridge.OneCentimetre * Data.DistThreshold) || angle > (EventBridge.OneDegree * Data.AngleThreshold))
-                            Data.IsMoving = true;
-                        else if (dist < (EventBridge.OneCentimetre * Data.StopThreshold) && angle < (EventBridge.OneDegree * Data.StopThreshold))
-                            Data.IsMoving = false;
-                    }
-
-                    if (Data.IsMoving || IsRecenter)
-                    {
-                        // If the window is being held, Grab() is already applying smoothing. 
-                        // Rigidly (high dampening) to avoid "lagging" behind the hand.
-                        // Otherwise, we use a reduced dampening factor to provide a stable, "lazy" follow effect for HMD movement.
-                        bool isHeld = __instance.IsHeld || (parentOverlay != null && parentOverlay.IsHeld);
-                        float dampMultiplier = isHeld ? 1f : 0.2f;
-                        float posT = Time.deltaTime * XSettingsManager.Instance.Settings.PositionDampening * dampMultiplier;
-                        float rotT = Time.deltaTime * XSettingsManager.Instance.Settings.RotationDampening * dampMultiplier;
-
-                        Data.Position = Vector3.Lerp(Data.Position, target.position, posT);
-                        Data.Rotation = Quaternion.Slerp(Data.Rotation, targetRotation, rotT);
-                    }
-                }
-                else if (!Data.IsChildOverlay)
-                {
-                    Data.Position = target.position;
-                    Data.Rotation = targetRotation;
-                }
-
-                // Use Absolute tracking to allow software-side smoothing; TrackedDeviceRelative is rigid at driver level.
-                __instance.overlay.overlayTransformType = VROverlayTransformType.VROverlayTransform_Absolute;
-
-                // Backup local offset (XSOverlay uses transform.position/rotation as relative offset storage for HMD overlays)
-                Vector3 originalPos = __instance.transform.position;
-                Quaternion originalRot = __instance.transform.rotation;
-
-                __instance.transform.position = Data.Position;
-                __instance.transform.rotation = Data.Rotation;
-
-                __instance.SetTransformAbsolute(OVR_Pose_Handler.instance.trackingSpace, __instance.transform);
-
-                // Restore local offset so Raycaster and internal state logic aren't broken by world coordinates
-                if (!__instance.IsHeld)
-                {
-                    __instance.transform.position = originalPos;
-                    __instance.transform.rotation = originalRot;
-                }
-            }
-            else if (Data.WasSmooth)
-            {
-                __instance.overlay.overlayTransformType = VROverlayTransformType.VROverlayTransform_TrackedDeviceRelative;
-                __instance.QueuedToForcePositionUpdate = true;
-                Data.WasSmooth = false;
-                Data.IsMoving = false;
-            }
-        }
-
-        [HarmonyPatch(typeof(Overlay_Manager), nameof(Overlay_Manager.RecieveRecenterWindows), []), HarmonyPatch(typeof(Overlay_Manager), nameof(Overlay_Manager.RecieveRecenterWindows), [typeof(HandSource)])]
-        [HarmonyPostfix]
-        public static void ListenForRecenter()
-        {
-            if (!IsEnable()) return;
-
-            IsRecenter = true;
-
-            if (RecenterCoroutine != null)
-                Plugin.Instance.StopCoroutine(RecenterCoroutine);
-
-            RecenterCoroutine = Plugin.Instance.StartCoroutine(StopRecenter());
-        }
-
-        [HarmonyPatch(typeof(Overlay_Manager), "OnRegisterWebviewOverlay")]
-        [HarmonyPostfix]
-        public static void EditWindowSettingsUI(OverlayWebView wv)
-        {
-            if (!IsEnable()) return;
-
-            if (wv.UserInterfaceSelection == OverlayWebView.UserInterfacePaths.WindowSettings)
-            {
-                wv.WebViewReady += (IWebView) =>
-                {
-                    string jsCode = @"(function() {
-                        try {
-                        // Check if Ui components are fully loaded
-                            if (!window.Ui || !window.Ui.OverlaySetting || !window.Ui.Toggle || !window.Ui.Divider || !window.Ui.Description) {
-                                return 'ERROR: Ui components not fully loaded';
-                            }
-
-                            var pageContainer = document.querySelector('.page-container-static');
-                            var existingSettingsSection = document.getElementById('hidden_Settings');
-                        // Find the existing 'Settings' section to insert our new section after it
-                            if (!existingSettingsSection) {
-                                return 'ERROR: Existing #hidden_Settings section not found';
-                            }
-
-                            if (document.getElementById('Smooth')) {
-                                return 'INFO: Smooth toggle already injected';
-                            }
-
-                        // Create a new themed section for the tweak settings
-                            var tweakSection = Ui.CreateElement(pageContainer, Ui.HtmlType.div, ['page-section', 'theme-semi-transparent-dark']);
-                            tweakSection.id = 'TrackSpaceSmooth_Section';
-                            existingSettingsSection.parentNode.insertBefore(tweakSection, existingSettingsSection.nextSibling);
-                            tweakSection.style.marginTop = '12px';
-                            tweakSection.style.marginBottom = '12px';
-
-                            function UpdateSectionVisibility() {
-                                var trackingSpaceEl = document.getElementById('TrackingSpace');
-                                if (!tweakSection || !trackingSpaceEl) return;
-                                var checked = trackingSpaceEl.querySelector('input:checked');
-                                var isWorld = checked && checked.getAttribute('internalName') === 'World';
-                                tweakSection.style.display = isWorld ? 'none' : 'block';
-
-                        // Ensure the page container has a vertical scrollbar if content overflows
-                                if (pageContainer) pageContainer.style.overflowY = isWorld ? 'hidden' : 'auto';
-                            }
-
-                            var trackingSpaceEl = document.getElementById('TrackingSpace');
-                            if (trackingSpaceEl) trackingSpaceEl.addEventListener('change', UpdateSectionVisibility);
-
-                            var smoothSettingDef = new Ui.OverlaySetting(Ui.ComponentType.Toggle, 'Smooth', '', false);
-                            smoothSettingDef.internalName = 'Smooth';
-
-                            var lockRollSettingDef = new Ui.OverlaySetting(Ui.ComponentType.Toggle, 'Lock Roll', '', true);
-                            lockRollSettingDef.internalName = 'LockRoll';
-
-                            var lockHoverSettingDef = new Ui.OverlaySetting(Ui.ComponentType.Toggle, 'Lock Hover', '', false);
-                            lockHoverSettingDef.internalName = 'LockHover';
-
-                            var distThresholdDef = new Ui.OverlaySetting(Ui.ComponentType.Slider, 'Distance', '', 20, [0, 150, 5], 'Centimetre');
-                            distThresholdDef.internalName = 'DistThreshold';
-
-                            var angleThresholdDef = new Ui.OverlaySetting(Ui.ComponentType.Slider, 'Angle', '', 50, [0, 120, 5], 'Degree');
-                            angleThresholdDef.internalName = 'AngleThreshold';
-
-                            var stopThresholdDef = new Ui.OverlaySetting(Ui.ComponentType.Slider, 'Stop', '', 5, [0, 100, 1], 'Degree/Centimetre');
-                            stopThresholdDef.internalName = 'StopThreshold';
-
-                            if (window.SettingsLayout && window.SettingsLayout.Settings) {
-                                window.SettingsLayout.Settings.Smooth = smoothSettingDef;
-                                window.SettingsLayout.Settings.LockRoll = lockRollSettingDef;
-                                window.SettingsLayout.Settings.LockHover = lockHoverSettingDef;
-                                window.SettingsLayout.Settings.DistThreshold = distThresholdDef;
-                                window.SettingsLayout.Settings.AngleThreshold = angleThresholdDef;
-                                window.SettingsLayout.Settings.StopThreshold = stopThresholdDef;
-                            }
-
-                        // Manually inject the UI components
-                            Ui.Toggle(smoothSettingDef, 'Smooth', false, null, tweakSection);
-                            Ui.Description(tweakSection, 'Smooths movement of HMD Overlay.', 'Smooth_Desc');
-
-                            Ui.Divider(tweakSection, 'divider', 'LockRoll_Divider');
-                            Ui.Toggle(lockRollSettingDef, 'Lock Roll', true, null, tweakSection);
-                            Ui.Description(tweakSection, 'Prevents the Overlay from HMD rolling.', 'LockRoll_Desc');
-
-                            Ui.Divider(tweakSection, 'divider', 'LockHover_Divider');
-                            Ui.Toggle(lockHoverSettingDef, 'Lock Hover', false, null, tweakSection);
-                            Ui.Description(tweakSection, 'Stops moving while hovering the Overlay.', 'LockHover_Desc');
-
-                            Ui.Divider(tweakSection, 'divider', 'DistThreshold_Divider');
-                            Ui.Slider(distThresholdDef, 'Distance', 20, [0, 150, 5], 'Centimetre', tweakSection, 300);
-                            if (document.getElementById('DistThreshold')) Ui.UpdateSliderUI(document.getElementById('DistThreshold'), 20);
-                            Ui.Description(tweakSection, 'Distance threshold to start moving Overlay.', 'DistThreshold_Desc');
-
-                            Ui.Divider(tweakSection, 'divider', 'AngleThreshold_Divider');
-                            Ui.Slider(angleThresholdDef, 'Angle', 50, [0, 120, 5], 'Degree', tweakSection, 300);
-                            if (document.getElementById('AngleThreshold')) Ui.UpdateSliderUI(document.getElementById('AngleThreshold'), 50);
-                            Ui.Description(tweakSection, 'Angle threshold to start moving Overlay.', 'AngleThreshold_Desc');
-
-                            Ui.Divider(tweakSection, 'divider', 'StopThreshold_Divider');
-                            Ui.Slider(stopThresholdDef, 'Stop', 5, [0, 100, 1], 'Degree/Centimetre', tweakSection, 300);
-                            if (document.getElementById('StopThreshold')) Ui.UpdateSliderUI(document.getElementById('StopThreshold'), 5);
-                            Ui.Description(tweakSection, 'Threshold below which the Overlay stops moving.', 'StopThreshold_Desc');
-
-                            UpdateSectionVisibility();
-
-                            function HandleMessages(msg) {
-                                var decoded = Api.Parse(msg);
-                                if (decoded.Command === 'UpdateAttachedInformation') {
-                                    SetMenuSmoothStates(decoded.JsonData);
-                                }
-                            }
-
-                            function SetMenuSmoothStates(data) {
-                                let el;
-                                if (el = document.getElementById('Smooth')) el.checked = data.isSmooth;
-                                if (el = document.getElementById('LockRoll')) el.checked = data.lockRoll;
-                                if (el = document.getElementById('LockHover')) el.checked = data.lockHover;
-                    
-                                if (el = document.getElementById('DistThreshold')) {
-                                    el.value = data.distThreshold;
-                                    Ui.UpdateSliderUI(el, data.distThreshold);
-                                }
-                                if (el = document.getElementById('AngleThreshold')) {
-                                    el.value = data.angleThreshold;
-                                    Ui.UpdateSliderUI(el, data.angleThreshold);
-                                }
-                                if (el = document.getElementById('StopThreshold')) {
-                                    el.value = data.stopThreshold;
-                                    Ui.UpdateSliderUI(el, data.stopThreshold);
-                                }
-
-                                UpdateSectionVisibility();
-                            }
-
-                            Api.Client.Socket.addEventListener('message', HandleMessages);
-                            return 'SUCCESS: Smooth toggle injected';
-                        } catch (e) {
-                            return 'ERROR: ' + e.message;
-                        }
-                    })()";
-
-                    Task.Run(async () =>
-                    {
-                        await Task.Delay(1000);
-
-                        wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
-                        {
-                            //Plugin.Logger.LogError($"[{wv.UserInterfaceSelection}] {result}");
-                        });
-                    });
-                };
-            }
-        }
-
-        [HarmonyPatch(typeof(ApiHandler), "OnSetActiveOverlaySetting")]
-        [HarmonyPostfix]
-        public static void WindowSetting_SetSetting(string sender, string jsonData)
-        {
-            if (!IsEnable()) return;
-
-            Unity_Overlay targetOverlay = Overlay_Manager.Instance.WindowSettingsMenuParentOverlay;
-            if (!targetOverlay) return;
-
-            if (OverlayStatus.TryGetValue(targetOverlay, out var Data))
-            {
-                Objects.RequestSetSettingObject requestSetSettingObject = JsonConvert.DeserializeObject<Objects.RequestSetSettingObject>(jsonData);
-                string internalName = requestSetSettingObject.internalName;
-                string value = requestSetSettingObject.value;
-
-                switch (internalName)
-                {
-                    case "Smooth":
-                        Data.IsSmooth = bool.Parse(value);
-                        break;
-                    case "LockRoll":
-                        Data.LockRoll = bool.Parse(value);
-                        break;
-                    case "LockHover":
-                        Data.LockHover = bool.Parse(value);
-                        break;
-                    case "DistThreshold":
-                        Data.DistThreshold = int.Parse(value);
-                        break;
-                    case "AngleThreshold":
-                        Data.AngleThreshold = int.Parse(value);
-                        break;
-                    case "StopThreshold":
-                        Data.StopThreshold = int.Parse(value);
-                        break;
-                }
-            }
-        }
-
-        [HarmonyPatch(typeof(ApiHandler), "OnRequestActiveOverlayInformation", [typeof(string), typeof(string), typeof(Unity_Overlay)])]
-        [HarmonyPostfix]
-        public static void WindowSetting_GetSetting(ApiHandler __instance, string sender, string data, Unity_Overlay overlay = null)
-        {
-            if (!IsEnable()) return;
-
-            Unity_Overlay targetOverlay = (overlay ?? Overlay_Manager.Instance.WindowSettingsMenuParentOverlay);
-            if (!targetOverlay) return;
-            if (!targetOverlay.WindowCaptureAPI) return;
-            if (targetOverlay.WindowCaptureAPI.window == null) return;
-
-            if (OverlayStatus.TryGetValue(targetOverlay, out var Data))
-            {
-                string text = JsonConvert.SerializeObject(new AttachedInformation
-                {
-                    isSmooth = Data.IsSmooth,
-                    lockRoll = Data.LockRoll,
-                    lockHover = Data.LockHover,
-                    distThreshold = Data.DistThreshold,
-                    angleThreshold = Data.AngleThreshold,
-                    stopThreshold = Data.StopThreshold,
-                });
-
-                __instance.SendMessage("UpdateAttachedInformation", text, null, Enums.MessageTarget.All);
-            }
-        }
-
-        [HarmonyPatch(typeof(LayoutHandler), "SaveLayout", [])]
-        [HarmonyPostfix]
-        public static void SaveOverlayStatusToLayout(LayoutHandler __instance, string ___LayoutAssetPath)
-        {
-            if (!IsEnable()) return;
-
-            string text = ___LayoutAssetPath + "/Layout_" + __instance.SelectedLayout.ToString() + ".json";
-            if (Application.isEditor)
-                text = ___LayoutAssetPath + "/Editor_Layout_" + __instance.SelectedLayout.ToString() + ".json";
-
-            if (!File.Exists(text)) return;
-
-            List<Unity_Overlay> activeOverlayComponents = Overlay_Manager.Instance.ActiveOverlayComponents;
-            JObject root = JObject.Parse(File.ReadAllText(text));
-
-            bool modified = false;
-            for (int i = 0; i < activeOverlayComponents.Count; i++)
-            {
-                Unity_Overlay unity_Overlay = activeOverlayComponents[i];
-
-                if (OverlayStatus.TryGetValue(unity_Overlay, out var Data))
-                {
-                    root["windows"][i]["HmdSmooth"] = new JObject
-                    {
-                        ["isSmooth"] = Data.IsSmooth,
-                        ["lockRoll"] = Data.LockRoll,
-                        ["lockHover"] = Data.LockHover,
-                        ["distThreshold"] = Data.DistThreshold,
-                        ["angleThreshold"] = Data.AngleThreshold,
-                        ["stopThreshold"] = Data.StopThreshold,
-                    };
-                    modified = true;
-                }
-            }
-
-            if (modified)
-                File.WriteAllText(text, root.ToString(Formatting.Indented));
-        }
-
-        [HarmonyPatch(typeof(LayoutHandler), "LoadLayout", [])]
-        [HarmonyPostfix]
-        public static void LoadOverlayStatusFromLayout(LayoutHandler __instance, string ___LayoutAssetPath)
-        {
-            if (!IsEnable()) return;
-
-            string text = ___LayoutAssetPath + "/Layout_" + __instance.SelectedLayout.ToString() + ".json";
-            if (Application.isEditor)
-                text = ___LayoutAssetPath + "/Editor_Layout_" + __instance.SelectedLayout.ToString() + ".json";
-
-            if (!File.Exists(text)) return;
-
-            List<Unity_Overlay> activeOverlayComponents = Overlay_Manager.Instance.ActiveOverlayComponents;
-            JObject root = JObject.Parse(File.ReadAllText(text));
-
-            for (int i = 0; i < activeOverlayComponents.Count; i++)
-            {
-                Unity_Overlay unity_Overlay = activeOverlayComponents[i];
-
-                if (OverlayStatus.TryGetValue(unity_Overlay, out var Data))
-                {
-                    JToken HmdSmooth = root["windows"][i]["HmdSmooth"];
-
-                    if (HmdSmooth != null)
-                    {
-                        Data.IsSmooth = (bool?)(HmdSmooth["isSmooth"]) ?? false;
-                        Data.LockRoll = (bool?)(HmdSmooth["lockRoll"]) ?? false;
-                        Data.LockHover = (bool?)(HmdSmooth["lockHover"]) ?? false;
-                        Data.DistThreshold = (int?)(HmdSmooth["distThreshold"]) ?? 0;
-                        Data.AngleThreshold = (int?)(HmdSmooth["angleThreshold"]) ?? 0;
-                        Data.StopThreshold = (int?)(HmdSmooth["stopThreshold"]) ?? 0;
-                    }
-                }
-            }
-        }
-
-        private static IEnumerator StopRecenter()
-        {
-            yield return new WaitForSecondsRealtime(1f);
-
-            IsRecenter = false;
-            RecenterCoroutine = null;
-        }
-
-        private static bool ShouldDoSmooth(Unity_Overlay __instance) => __instance.deviceToTrack == Unity_Overlay.OverlayTrackedDevice.HMD && __instance.isVisible && !__instance.IsHidden && !__instance.IsPaused;
-
-        public static bool IsLockRoll(Unity_Overlay overlay, ref Quaternion rotation)
-        {
-            if (ShouldDoSmooth(overlay))
-                if (OverlayStatus.TryGetValue(overlay, out var SmoothData))
-                    if (SmoothData.LockRoll)
-                    {
-                        rotation = SmoothData.Rotation;
-                        return true;
-                    }
-
-            return false;
-        }
-
-
-
-        private static bool IsEnable()
-        {
-            return XConfig.OverlayAttachSmooth.Value;
+            public float SmoothSpeed = 5f;
         }
 
         private struct AttachedInformation
         {
-            public bool isSmooth;
-            public bool lockRoll;
-            public bool lockHover;
-            public int distThreshold;
-            public int angleThreshold;
-            public int stopThreshold;
+            public bool isSmooth { get; set; }
+            public bool lockRoll { get; set; }
+            public bool lockHover { get; set; }
+            public int distThreshold { get; set; }
+            public int angleThreshold { get; set; }
+            public int stopThreshold { get; set; }
+            public float smoothSpeed { get; set; }
+        }
+
+        private static readonly ConditionalWeakTable<LayoutSurface, SmoothData> SmoothTable = [];
+        private static readonly HashSet<ulong> CurrentlyHoveredHandles = [];
+        private static readonly FieldInfo HeldWindowsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "heldWindows");
+        private static readonly FieldInfo DeviceOffsetsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "deviceOffsets");
+
+        private static PropertyInfo windowPropCache;
+        private static PropertyInfo WindowProp(object obj) => windowPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Window") : null);
+
+        private static PropertyInfo contentPropCache;
+        private static PropertyInfo ContentProp(object obj) => contentPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Content") : null);
+
+        private static PropertyInfo statePropCache;
+        private static PropertyInfo StateProp(object obj) => statePropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "State") : null);
+
+        private static PropertyInfo handlePropCache;
+        private static PropertyInfo HandleProp(object obj) => handlePropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Handle") : null);
+
+        private static PropertyInfo commandPropCache;
+        private static PropertyInfo CommandProp(object obj) => commandPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Command") : null);
+
+        private static PropertyInfo jsonDataPropCache;
+        private static PropertyInfo JsonDataProp(object obj) => jsonDataPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "JsonData") : null);
+
+        private static FieldInfo unhandledFieldCache;
+        private static FieldInfo UnhandledField(object hostCommands) => unhandledFieldCache ??= (hostCommands != null ? AccessTools.Field(hostCommands.GetType(), "unhandled") : null);
+
+        private static readonly MethodInfo SelectedWindowMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "SelectedWindow");
+        private static readonly MethodInfo WindowsMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "Windows");
+        private static readonly MethodInfo HostCommandsReplyMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.HostCommands"), "Reply", [typeof(string), typeof(string), typeof(object), typeof(string), typeof(string)]);
+
+        [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
+        [HarmonyPrefix]
+        public static void TrackControllerPointerHoveredOverlays(ControllerPointer __instance, IOverlayContent target)
+        {
+            IOverlayContent previous = __instance.Hovered;
+            if (previous != null)
+                CurrentlyHoveredHandles.Remove(previous.Handle);
+            if (target != null)
+                CurrentlyHoveredHandles.Add(target.Handle);
+        }
+
+        private static bool IsContentHeld(ulong handle)
+        {
+            if (handle == 0UL) return false;
+
+            try
+            {
+                if (HeldWindowsField?.GetValue(XSOverlayHelper.Workspace) is IDictionary heldDict)
+                {
+                    foreach (object heldObj in heldDict.Values)
+                    {
+                        object win = WindowProp(heldObj)?.GetValue(heldObj);
+                        if (win != null)
+                        {
+                            object content = ContentProp(win)?.GetValue(win);
+                            if (content != null)
+                            {
+                                ulong h = (ulong)(HandleProp(content)?.GetValue(content) ?? 0UL);
+                                if (h == handle) return true;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return false;
+        }
+
+        private static SmoothData GetSmoothData(LayoutSurface state)
+        {
+            if (state == null) return new SmoothData();
+
+            if (SmoothTable.TryGetValue(state, out SmoothData existing) && existing != null)
+                return existing;
+
+            SmoothData data = new();
+
+            try
+            {
+                if (state.Attributes != null && state.Attributes.ContainsKey("HmdSmooth"))
+                {
+                    AttachedInformation info = state.Get<AttachedInformation>("HmdSmooth", default);
+                    data.IsSmooth = info.isSmooth;
+                    data.LockRoll = info.lockRoll;
+                    data.LockHover = info.lockHover;
+                    data.DistThreshold = info.distThreshold;
+                    data.AngleThreshold = info.angleThreshold;
+                    data.StopThreshold = info.stopThreshold;
+                    data.SmoothSpeed = info.smoothSpeed > 0f ? info.smoothSpeed : 5f;
+                }
+            }
+            catch { }
+
+            SmoothTable.Add(state, data);
+            return data;
+        }
+
+        private static void SyncSmoothDataToSurface(LayoutSurface state, SmoothData data)
+        {
+            if (state == null || data == null)
+                return;
+
+            state.Set("HmdSmooth", new AttachedInformation
+            {
+                isSmooth = data.IsSmooth,
+                lockRoll = data.LockRoll,
+                lockHover = data.LockHover,
+                distThreshold = data.DistThreshold,
+                angleThreshold = data.AngleThreshold,
+                stopThreshold = data.StopThreshold,
+                smoothSpeed = data.SmoothSpeed
+            });
+        }
+
+        private static float QuaternionAngle(Quaternion a, Quaternion b)
+        {
+            float dot = MathF.Min(MathF.Abs(Quaternion.Dot(a, b)), 1f);
+            return (dot > 0.999999f) ? 0f : (MathF.Acos(dot) * 2f * (180f / MathF.PI));
+        }
+
+        [HarmonyPatch(typeof(LayoutStore), nameof(LayoutStore.Save))]
+        [HarmonyPrefix]
+        public static void SaveLayoutSmoothDataToSurfaceAttributes(OverlayLayout layout)
+        {
+            if (!IsEnabled())
+                return;
+
+            if (layout.Windows != null)
+            {
+                foreach (LayoutSurface surface in layout.Windows)
+                {
+                    if (surface != null)
+                    {
+                        SmoothData data = GetSmoothData(surface);
+                        SyncSmoothDataToSurface(surface, data);
+                    }
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(LayoutStore), nameof(LayoutStore.Select))]
+        [HarmonyPostfix]
+        public static void LoadLayoutSmoothDataFromSurfaceAttributes(OverlayLayout __result)
+        {
+            if (!IsEnabled())
+                return;
+
+            if (__result?.Windows != null)
+            {
+                foreach (LayoutSurface surface in __result.Windows)
+                {
+                    if (surface != null)
+                        GetSmoothData(surface);
+                }
+            }
+        }
+
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
+        [HarmonyPostfix]
+        public static void InjectWindowSettingsSmoothUI(string name, BrowserOverlay __result)
+        {
+            if (!IsEnabled())
+                return;
+
+            if (string.Equals(name, "WindowSettings", StringComparison.OrdinalIgnoreCase))
+            {
+                IBrowserSession session = __result?.Browser;
+                if (session == null)
+                    return;
+
+                string jsCode = @"(function injectTweakSmoothUI() {
+                    try {
+                        const modifierStrip = document.querySelector('.modifier-strip');
+                        const sliderGrid = document.querySelector('.slider-grid');
+                        const drawer = document.querySelector('.drawer-view');
+                        if (!drawer || document.getElementById('tweakLockHoverTile')) return;
+
+                        if (window.context && window.context.languageMap) {
+                            window.context.languageMap['Distance'] = 'Distance';
+                            window.context.languageMap['Angle'] = 'Angle';
+                            window.context.languageMap['Stop Threshold'] = 'Stop Threshold';
+                            window.context.languageMap['Smooth Speed'] = 'Smooth Speed';
+                        }
+
+                        if (sliderGrid) sliderGrid.style.flex = 'none';
+                        drawer.style.overflowY = 'auto';
+
+                        if (modifierStrip && window.Ui && typeof window.Ui.CreateIconToggleTile === 'function') {
+                            if (!document.getElementById('tweakSmoothTile')) {
+                                window.Ui.CreateIconToggleTile(modifierStrip, {
+                                    id: 'tweakSmoothTile',
+                                    setting: 'Smooth',
+                                    label: 'Smooth',
+                                    icon: { className: 'bi-water' },
+                                    pressed: true,
+                                    onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('Smooth', next); }
+                                });
+                            }
+
+                            if (!document.getElementById('tweakLockRollTile')) {
+                                window.Ui.CreateIconToggleTile(modifierStrip, {
+                                    id: 'tweakLockRollTile',
+                                    setting: 'LockRoll',
+                                    label: 'Lock Roll',
+                                    icon: { className: 'bi-compass-fill' },
+                                    pressed: true,
+                                    onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockRoll', next); }
+                                });
+                            }
+
+                            window.Ui.CreateIconToggleTile(modifierStrip, {
+                                id: 'tweakLockHoverTile',
+                                setting: 'LockHover',
+                                label: 'Lock Hover',
+                                icon: { className: 'bi-hand-index-thumb-fill' },
+                                pressed: true,
+                                onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockHover', next); }
+                            });
+                        }
+
+                        if (drawer && window.Ui && typeof window.Ui.CreateSliderCard === 'function') {
+                            let tweakGrid = document.getElementById('tweakSliderGrid');
+                            if (!tweakGrid) {
+                                tweakGrid = document.createElement('div');
+                                tweakGrid.id = 'tweakSliderGrid';
+                                tweakGrid.style.display = 'grid';
+                                tweakGrid.style.gridTemplateColumns = '1fr 1fr';
+                                tweakGrid.style.gap = '6px';
+                                tweakGrid.style.marginTop = '0px';
+                                tweakGrid.style.flexShrink = '0';
+                                drawer.appendChild(tweakGrid);
+                            }
+
+                            if (!document.getElementById('DistThreshold')) {
+                                window.Ui.CreateSliderCard(tweakGrid, {
+                                    id: 'DistThreshold',
+                                    translationKey: 'Distance',
+                                    min: 0,
+                                    max: 150,
+                                    step: 5,
+                                    value: 0,
+                                    formatValue: function(v) { return v + ' cm'; },
+                                    onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('DistThreshold', val); }
+                                });
+                            }
+
+                            if (!document.getElementById('AngleThreshold')) {
+                                window.Ui.CreateSliderCard(tweakGrid, {
+                                    id: 'AngleThreshold',
+                                    translationKey: 'Angle',
+                                    min: 0,
+                                    max: 120,
+                                    step: 5,
+                                    value: 0,
+                                    formatValue: function(v) { return v + '°'; },
+                                    onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('AngleThreshold', val); }
+                                });
+                            }
+
+                            if (!document.getElementById('StopThreshold')) {
+                                window.Ui.CreateSliderCard(tweakGrid, {
+                                    id: 'StopThreshold',
+                                    translationKey: 'Stop Threshold',
+                                    min: 0,
+                                    max: 100,
+                                    step: 1,
+                                    value: 5,
+                                    formatValue: function(v) { return v + ''; },
+                                    onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('StopThreshold', val); }
+                                });
+                            }
+
+                            if (!document.getElementById('SmoothSpeed')) {
+                                window.Ui.CreateSliderCard(tweakGrid, {
+                                    id: 'SmoothSpeed',
+                                    translationKey: 'Smooth Speed',
+                                    min: 1,
+                                    max: 30,
+                                    step: 1,
+                                    value: 5,
+                                    formatValue: function(v) { return v + ''; },
+                                    onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('SmoothSpeed', val); }
+                                });
+                            }
+                        }
+
+                        function setTileState(tileId, active) {
+                            var el = document.getElementById(tileId);
+                            if (el) {
+                                el.setAttribute('aria-pressed', active ? 'true' : 'false');
+                            }
+                        }
+
+                        function updateSliderUI(cardId, val, unit) {
+                            var card = document.getElementById(cardId);
+                            if (!card) return;
+                            var input = card.tagName === 'INPUT' ? card : card.querySelector('input');
+                            if (input) {
+                                input.value = val;
+                                input.dispatchEvent(new Event('input', { bubbles: true }));
+                            }
+                            var valEl = card.querySelector('.value') || card.querySelector('.slider-value') || card.querySelector('span');
+                            if (valEl && card.tagName !== 'INPUT') {
+                                valEl.textContent = val + (unit ? ' ' + unit : '');
+                            }
+                        }
+
+                        if (window.Api && window.Api.Client && window.Api.Client.Socket) {
+                            window.Api.Client.Socket.addEventListener('message', function(msg) {
+                                try {
+                                    var decoded = window.Api.Parse ? window.Api.Parse(msg) : JSON.parse(msg.data);
+                                    if (decoded && (decoded.Command === 'UpdateActiveOverlayInformation' || decoded.Command === 'UpdateAttachedInformation')) {
+                                        var data = typeof decoded.JsonData === 'string' ? JSON.parse(decoded.JsonData) : decoded.JsonData;
+                                        if (data) {
+                                            if (data.isSmooth !== undefined) setTileState('tweakSmoothTile', !!data.isSmooth);
+                                            if (data.lockRoll !== undefined) setTileState('tweakLockRollTile', !!data.lockRoll);
+                                            if (data.lockHover !== undefined) setTileState('tweakLockHoverTile', !!data.lockHover);
+
+                                            if (data.distThreshold !== undefined) updateSliderUI('DistThreshold', data.distThreshold, 'cm');
+                                            if (data.angleThreshold !== undefined) updateSliderUI('AngleThreshold', data.angleThreshold, '°');
+                                            if (data.stopThreshold !== undefined) updateSliderUI('StopThreshold', data.stopThreshold, '');
+                                            if (data.smoothSpeed !== undefined) updateSliderUI('SmoothSpeed', data.smoothSpeed, '');
+                                        }
+                                    }
+                                } catch(e) {}
+                            });
+                        }
+                    } catch (e) {
+                        console.error('[Tweak Smooth Inject Error]', e);
+                    }
+                })()";
+
+                JsExecutor.Execute(session, jsCode, delayMs: 1000, logTag: "OverlayAttachSmooth");
+            }
+        }
+
+        private static (LayoutSurface state, ulong handle) GetSelectedWindowSurface()
+        {
+            if (XSOverlayHelper.Workspace == null) return (null, 0UL);
+            try
+            {
+                object selectedWindow = SelectedWindowMethod?.Invoke(XSOverlayHelper.Workspace, null);
+
+                if (selectedWindow != null)
+                {
+                    object content = ContentProp(selectedWindow)?.GetValue(selectedWindow);
+                    LayoutSurface state = StateProp(selectedWindow)?.GetValue(selectedWindow) as LayoutSurface;
+
+                    ulong handle = 0UL;
+                    if (content != null)
+                    {
+                        handle = (ulong)(HandleProp(content)?.GetValue(content) ?? 0UL);
+                    }
+
+                    return (state, handle);
+                }
+            }
+            catch { }
+            return (null, 0UL);
+        }
+
+        private static (LayoutSurface surface, ulong handle) FindSurfaceAndHandleForOffset(Matrix4x4 offset)
+        {
+            if (XSOverlayHelper.Workspace == null) return (null, 0UL);
+            try
+            {
+                if (DeviceOffsetsField?.GetValue(XSOverlayHelper.Workspace) is IDictionary offsetsDict)
+                {
+                    ulong matchedHandle = 0UL;
+                    foreach (DictionaryEntry entry in offsetsDict)
+                    {
+                        if (entry.Value is Matrix4x4 m && m == offset)
+                        {
+                            matchedHandle = (ulong)entry.Key;
+                            break;
+                        }
+                    }
+
+                    if (matchedHandle != 0UL)
+                    {
+                        if (WindowsMethod?.Invoke(XSOverlayHelper.Workspace, null) is Array windowsArray)
+                        {
+                            foreach (object win in windowsArray)
+                            {
+                                object content = ContentProp(win)?.GetValue(win);
+                                if (content != null)
+                                {
+                                    ulong handle = (ulong)(HandleProp(content)?.GetValue(content) ?? 0UL);
+                                    if (handle == matchedHandle)
+                                    {
+                                        LayoutSurface state = StateProp(win)?.GetValue(win) as LayoutSurface;
+                                        return (state, matchedHandle);
+                                    }
+                                }
+                            }
+                        }
+                        return (null, matchedHandle);
+                    }
+                }
+            }
+            catch { }
+            return (null, 0UL);
+        }
+
+        [HarmonyPatch("XSOverlay.App.HostCommands", "Reply")]
+        [HarmonyPostfix]
+        public static void SyncAttachedInformationOnActiveOverlayReply(object __instance, string target, string command)
+        {
+            if (!IsEnabled())
+                return;
+            if (!string.Equals(command, "UpdateActiveOverlayInformation", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            (LayoutSurface state, ulong handle) = GetSelectedWindowSurface();
+            if (state != null)
+            {
+                SmoothData data = GetSmoothData(state);
+                AttachedInformation info = new()
+                {
+                    isSmooth = data.IsSmooth,
+                    lockRoll = data.LockRoll,
+                    lockHover = data.LockHover,
+                    distThreshold = data.DistThreshold,
+                    angleThreshold = data.AngleThreshold,
+                    stopThreshold = data.StopThreshold,
+                    smoothSpeed = data.SmoothSpeed
+                };
+
+                HostCommandsReplyMethod?.Invoke(__instance, [target ?? "systemui_windowsettings", "UpdateAttachedInformation", info, null, null]);
+            }
+        }
+
+        [HarmonyPatch("XSOverlay.App.HostCommands", "Dispatch")]
+        [HarmonyPrefix]
+        public static void HandleOverlaySettingAndInformationCommands(object message)
+        {
+            if (!IsEnabled())
+                return;
+
+            try
+            {
+                string command = CommandProp(message)?.GetValue(message) as string;
+                string jsonData = JsonDataProp(message)?.GetValue(message) as string;
+
+                if (string.Equals(command, "SetActiveOverlaySetting", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (UnhandledField(XSOverlayHelper.Workspace)?.GetValue(XSOverlayHelper.Workspace) is HashSet<string> unhandled)
+                        lock (unhandled) { unhandled.Add(command); }
+
+                    (LayoutSurface state, ulong handle) = GetSelectedWindowSurface();
+                    if (state != null)
+                    {
+                        SmoothData data = GetSmoothData(state);
+                        JsonNode jsonObj = JsonNode.Parse(jsonData ?? "{}");
+                        string internalName = jsonObj?["internalName"]?.ToString();
+                        string val = jsonObj?["value"]?.ToString();
+
+                        if (!string.IsNullOrEmpty(internalName) && val != null)
+                        {
+                            switch (internalName)
+                            {
+                                case "Smooth":
+                                    data.IsSmooth = bool.Parse(val);
+                                    break;
+                                case "LockRoll":
+                                    data.LockRoll = bool.Parse(val);
+                                    break;
+                                case "LockHover":
+                                    data.LockHover = bool.Parse(val);
+                                    break;
+                                case "DistThreshold":
+                                    data.DistThreshold = int.Parse(val);
+                                    break;
+                                case "AngleThreshold":
+                                    data.AngleThreshold = int.Parse(val);
+                                    break;
+                                case "StopThreshold":
+                                    data.StopThreshold = int.Parse(val);
+                                    break;
+                                case "SmoothSpeed":
+                                    data.SmoothSpeed = float.Parse(val);
+                                    break;
+                            }
+                            SyncSmoothDataToSurface(state, data);
+                        }
+                    }
+                }
+                else if (string.Equals(command, "RequestActiveOverlayInformation", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (UnhandledField(XSOverlayHelper.Workspace)?.GetValue(XSOverlayHelper.Workspace) is HashSet<string> unhandled)
+                        lock (unhandled) { unhandled.Add(command); }
+
+                    (LayoutSurface state, ulong handle) = GetSelectedWindowSurface();
+                    if (state != null)
+                    {
+                        SmoothData data = GetSmoothData(state);
+                        AttachedInformation info = new()
+                        {
+                            isSmooth = data.IsSmooth,
+                            lockRoll = data.LockRoll,
+                            lockHover = data.LockHover,
+                            distThreshold = data.DistThreshold,
+                            angleThreshold = data.AngleThreshold,
+                            stopThreshold = data.StopThreshold,
+                            smoothSpeed = data.SmoothSpeed
+                        };
+
+                        MethodInfo replyMethod = AccessTools.Method(message.GetType().DeclaringType ?? XSOverlayHelper.Workspace.GetType(), "Reply", [typeof(string), typeof(string), typeof(object), typeof(string), typeof(string)]);
+                        replyMethod?.Invoke(message, ["systemui_windowsettings", "UpdateActiveOverlayInformation", info, null, null]);
+                        replyMethod?.Invoke(message, ["systemui_windowsettings", "UpdateAttachedInformation", info, null, null]);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Error handling HostCommands dispatch.");
+            }
+        }
+
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "DropWindow")]
+        [HarmonyPrefix]
+        public static void OnDropWindowPrefix(object __instance, TrackedRole hand)
+        {
+            if (!IsEnabled())
+                return;
+
+            try
+            {
+                if (HeldWindowsField?.GetValue(__instance) is IDictionary heldDict && heldDict.Contains(hand))
+                {
+                    object heldObj = heldDict[hand];
+                    if (heldObj != null)
+                    {
+                        object win = WindowProp(heldObj)?.GetValue(heldObj);
+                        if (win != null)
+                        {
+                            LayoutSurface surface = StateProp(win)?.GetValue(win) as LayoutSurface;
+                            if (surface != null)
+                            {
+                                SmoothData data = GetSmoothData(surface);
+                                data.WasHeld = true;
+                                data.IsMoving = false;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Error handling DropWindow prefix.");
+            }
+        }
+
+        [HarmonyPatch(typeof(WindowSpace), "OnDevice")]
+        [HarmonyPrefix]
+        public static bool ApplySmoothOverlayTransformOnDevice(SurfacePlacement placement, Matrix4x4 offset, TrackedPose parent, ref SurfacePlacement __result)
+        {
+            if (!IsEnabled() || !parent.Valid) return true;
+
+            Matrix4x4 targetWorld = offset * parent.Transform;
+            if (!float.IsFinite(targetWorld.M41) || !float.IsFinite(targetWorld.M42) || !float.IsFinite(targetWorld.M43))
+                return true;
+
+            (LayoutSurface surface, ulong matchedHandle) = FindSurfaceAndHandleForOffset(offset);
+            if (surface == null)
+                return true;
+
+            SmoothData data = GetSmoothData(surface);
+
+            bool isHeld = matchedHandle != 0UL && IsContentHeld(matchedHandle);
+            if (isHeld)
+            {
+                data.SmoothedMatrix = targetWorld;
+                data.WasSmooth = true;
+                data.WasHeld = true;
+                data.IsMoving = false;
+                __result = placement with
+                {
+                    Transform = targetWorld,
+                    Parent = new TrackedPose?(parent)
+                };
+                return false;
+            }
+
+            if (data.LockRoll)
+            {
+                Vector3 forward = new(targetWorld.M31, targetWorld.M32, targetWorld.M33);
+                if (forward.LengthSquared() > 0.0001f)
+                {
+                    forward = Vector3.Normalize(forward);
+                    Vector3 up = Vector3.UnitY;
+                    Vector3 right = Vector3.Normalize(Vector3.Cross(up, forward));
+                    up = Vector3.Cross(forward, right);
+
+                    Matrix4x4 unrolledRot = new(
+                        right.X, right.Y, right.Z, 0f,
+                        up.X, up.Y, up.Z, 0f,
+                        forward.X, forward.Y, forward.Z, 0f,
+                        0f, 0f, 0f, 1f
+                    )
+                    {
+                        Translation = targetWorld.Translation
+                    };
+                    targetWorld = unrolledRot;
+                }
+            }
+
+            if (data.WasHeld)
+            {
+                data.SmoothedMatrix = targetWorld;
+                data.IsMoving = false;
+                data.WasHeld = false;
+            }
+
+            if (!data.WasSmooth)
+            {
+                data.SmoothedMatrix = targetWorld;
+                data.WasSmooth = true;
+            }
+
+            Matrix4x4 currentWorld = data.SmoothedMatrix;
+            bool isHovered = matchedHandle != 0UL && CurrentlyHoveredHandles.Contains(matchedHandle);
+
+            if (data.IsSmooth)
+            {
+                if (data.LockHover && isHovered)
+                    data.IsMoving = false;
+                else
+                {
+                    float dist = Vector3.Distance(currentWorld.Translation, targetWorld.Translation);
+
+                    Quaternion qCurrent = Quaternion.CreateFromRotationMatrix(currentWorld);
+                    Quaternion qTarget = Quaternion.CreateFromRotationMatrix(targetWorld);
+                    float angle = QuaternionAngle(qCurrent, qTarget);
+
+                    if (dist > (0.01f * data.DistThreshold) || angle > (1.0f * data.AngleThreshold))
+                        data.IsMoving = true;
+                    else if (dist < (0.01f * data.StopThreshold) && angle < (1.0f * data.StopThreshold))
+                        data.IsMoving = false;
+                }
+
+                if (data.IsMoving)
+                {
+                    float delta = 0.016f;
+                    float smoothT = Math.Clamp(delta * data.SmoothSpeed * 0.02f, 0.001f, 1f);
+                    data.SmoothedMatrix = WindowSpace.Recenter(currentWorld, targetWorld, targetWorld, smoothT, settled: out _);
+                }
+                else
+                    data.SmoothedMatrix = currentWorld;
+            }
+            else
+            {
+                data.SmoothedMatrix = targetWorld;
+                data.IsMoving = false;
+            }
+
+            __result = placement with
+            {
+                Transform = data.SmoothedMatrix,
+                Parent = ((data.LockHover && isHovered) || !data.IsMoving) ? null : new TrackedPose?(parent)
+            };
+            return false;
+        }
+
+        private static bool IsEnabled()
+        {
+            return XConfig.OverlayAttachSmooth.Value;
         }
     }
 }

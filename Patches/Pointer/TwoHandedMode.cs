@@ -1,82 +1,62 @@
-﻿using HarmonyLib;
+using HarmonyLib;
+using System.Numerics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
-using UnityEngine;
-using XSOverlay;
-using xsoverlay_tweak.Utils.EventBridge;
+using XSOverlay.Overlays.Content.Desktop;
+using XSOverlay.Overlays.Interaction;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
-    [HarmonyPatch(typeof(Raycaster))]
     internal class TwoHandedMode
     {
-        private class RaycasterData
+        private class PointerData
         {
             public Vector3 LastRayHitPoint;
         }
-        private static readonly ConditionalWeakTable<Raycaster, RaycasterData> RaycasterDictionary = new();
 
-        [HarmonyPatch("Start")]
+        private static readonly ConditionalWeakTable<ControllerPointer, PointerData> PointerDictionary = [];
+        private static readonly FieldInfo DesktopOwnerField = AccessTools.Field(typeof(ControllerPointer), "desktopOwner");
+        private static readonly FieldInfo PrimaryField = AccessTools.Field(typeof(DesktopPointerOwnership), "primary");
+
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
         [HarmonyPostfix]
-        public static void FixHoveringReleaseControlEvent(Raycaster __instance)
+        public static void MoveToTakeControl(object __instance, ControllerPointer pointer)
         {
-            EventBridge.OnReleaseControlOfDesktopCursor += (raycaster) =>
+            if (!IsEnabled() || __instance == null || pointer == null) return;
+
+            if (pointer.InteractionTarget is DesktopOverlay || pointer.VisualTarget is DesktopOverlay)
             {
-                if (!IsEnable()) return;
-                if (raycaster == __instance) return;
-                if (!EventBridge.IsRaycasterHand(__instance)) return;
-
-                if (__instance.HoveringOverlay != null)
-                    XSOEventSystem.Current.EventSwitchHoveringOverlay(__instance, __instance.HoveringOverlay);
-            };
-        }
-
-        [HarmonyPatch("OnPointerPress")]
-        [HarmonyPrefix]
-        public static void ClickToBecomeActiveHandAndDoClick(Raycaster __instance, MouseInputDevice ___InputDevice, PointerPressEvent pointerPressEvent)
-        {
-            if (!IsEnable()) return;
-            if (pointerPressEvent.InputSource != ___InputDevice.InputSource) return;
-
-            if (!EventBridge.IsActiveHand(__instance, true))
-            {
-                XSOEventSystem.Current.EventTakeControlOfDesktopCursor(__instance);
-
-                if (EventBridge.Ref_Raycaster.TryGetDesktopCoordinate(__instance, out Vector2 desktopCoordinate))
-                    MouseOperations.SetCursorPosition((int)desktopCoordinate.x, (int)desktopCoordinate.y);
-            }
-        }
-
-        [HarmonyPatch("OnDesktopCursor")]
-        [HarmonyPrefix]
-        public static void MoveToTakeControl(Raycaster __instance, Vector3 ___RayHitPoint)
-        {
-            if (!IsEnable()) return;
-
-            if (!EventBridge.IsActiveHand(__instance, true))
-            {
-                RaycasterData data = RaycasterDictionary.GetOrCreateValue(__instance);
-
-                if (Vector3.Distance(___RayHitPoint, data.LastRayHitPoint) > 0.01f)
+                if (DesktopOwnerField?.GetValue(pointer) is DesktopPointerOwnership owner)
                 {
-                    data.LastRayHitPoint = ___RayHitPoint;
-                    XSOEventSystem.Current.EventTakeControlOfDesktopCursor(__instance);
+                    if (owner.Primary != pointer)
+                    {
+                        Vector3 hitPoint = pointer.VisualHit.Point;
+                        PointerData data = PointerDictionary.GetOrCreateValue(pointer);
+
+                        if (Vector3.Distance(hitPoint, data.LastRayHitPoint) > 0.01f)
+                        {
+                            data.LastRayHitPoint = hitPoint;
+                            PrimaryField?.SetValue(owner, pointer);
+                        }
+                    }
                 }
             }
         }
 
-        [HarmonyPatch("HandleScrolling")]
+        [HarmonyPatch(typeof(DesktopPointerOwnership), "TakePress")]
         [HarmonyPrefix]
-        public static bool ScrollingNonCurrentHandFix(Raycaster __instance)
+        public static bool ClickToBecomeActiveHandAndDoClick(DesktopPointerOwnership __instance, ControllerPointer hand, ref bool __result)
         {
-            if (!IsEnable()) return true;
+            if (!IsEnabled()) return true;
 
-            if (!EventBridge.IsActiveHand(__instance, true))
-                return false;
+            PrimaryField?.SetValue(__instance, hand);
 
-            return true;
+            __result = true;
+            return false;
         }
 
-        public static bool IsEnable()
+        public static bool IsEnabled()
         {
             return XConfig.TwoHandedMode.Value;
         }

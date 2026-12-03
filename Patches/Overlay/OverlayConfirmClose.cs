@@ -1,42 +1,53 @@
-﻿using HarmonyLib;
-using UnityEngine;
-using XSOverlay;
+using HarmonyLib;
+using System;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
     internal class OverlayConfirmClose
     {
-        private static float lastClickTime = 0f;
+        private static long lastClickTick = 0;
         private static int clickCount = 0;
 
-        [HarmonyPatch(typeof(Overlay_Manager), nameof(Overlay_Manager.DeleteWindowGlobalOverlayMenu))]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "DeleteSelected")]
         [HarmonyPrefix]
         public static bool TripleToDeleteWindowOverlay()
         {
-            if (!IsEnable()) return true;
+            return CheckTripleClick();
+        }
 
-            float currentTime = Time.time;
-            float timeSinceLastClick = currentTime - lastClickTime;
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "ConfirmDeleteAll")]
+        [HarmonyPrefix]
+        public static bool TripleToDeleteAllWindowOverlay()
+        {
+            return CheckTripleClick();
+        }
 
-            if (timeSinceLastClick <= 0.3f) // If the click happened within the timeout window, progress the multi-click chain
+        private static bool CheckTripleClick()
+        {
+            if (!IsEnabled()) return true;
+
+            long now = Environment.TickCount64;
+            float timeSinceLastClick = (now - lastClickTick) / 1000f;
+
+            if (timeSinceLastClick <= 0.3f)
                 clickCount++;
             else
-                clickCount = 1; // Too much time passed! Reset the chain count back to 1 for this fresh click
+                clickCount = 1;
 
-            lastClickTime = currentTime; // Always update the last click timestamp to track the next interval correctly
+            lastClickTick = now;
 
             if (clickCount >= 3)
             {
                 clickCount = 0;
-                lastClickTime = 0f;
-
+                lastClickTick = 0;
                 return true;
             }
 
             return false;
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.OverlayConfirmClose.Value;
         }

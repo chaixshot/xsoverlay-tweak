@@ -1,62 +1,49 @@
-﻿using HarmonyLib;
-using System.Runtime.CompilerServices;
-using xsoverlay_tweak.Utils;
+using HarmonyLib;
+using System;
+using System.Collections;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Haptic
 {
-    [HarmonyPatch(typeof(Raycaster))]
     internal class GrabHaptic
     {
-        private class HoverData
-        {
-            public bool IsHaptic = true;
-        }
-        private static readonly ConditionalWeakTable<Raycaster, HoverData> HoverDictionary = new();
+        private static bool wasHeldByPointerHand;
 
-        [HarmonyPatch("Start")]
-        [HarmonyPostfix]
-        public static void Initialize(Raycaster __instance)
-        {
-            if (!EventBridge.IsRaycasterHand(__instance)) return;
-
-            HoverDictionary.Add(__instance, new());
-        }
-
-        [HarmonyPatch("BeginGrab")]
-        [HarmonyPostfix]
-        public static void Grab(Raycaster __instance)
-        {
-            if (!IsEnable()) return;
-
-            if (HoverDictionary.TryGetValue(__instance, out HoverData Data))
-            {
-                if (__instance?.HeldOverlay?.IsHeld == true && Data.IsHaptic)
-                {
-                    Data.IsHaptic = false;
-
-                    AdvancedHaptics.Rumble(__instance.HapticDeviceName == Raycaster.HapticDevice.Left, 0.05f, 320f, XConfig.GrabHaptic.Value / 100f);
-                }
-            }
-        }
-
-        [HarmonyPatch("Drop")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "MoveWindow")]
         [HarmonyPrefix]
-        public static void Drop(Raycaster __instance)
+        public static void RecordWindowHeldStateBeforeMove(ControllerPointer pointer, IDictionary ___heldWindows)
         {
-            if (!IsEnable()) return;
+            wasHeldByPointerHand = false;
+            wasHeldByPointerHand = ___heldWindows.Contains(pointer.Hand);
+        }
 
-            if (HoverDictionary.TryGetValue(__instance, out HoverData Data))
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "MoveWindow")]
+        [HarmonyPostfix]
+        public static void TriggerHapticOnWindowGrabOrDrop(ControllerPointer pointer, IDictionary ___heldWindows)
+        {
+            if (!IsEnabled())
+                return;
+
+            bool isHeld = ___heldWindows.Contains(pointer.Hand);
+
+            float strengthMultiplier = Math.Clamp(XConfig.GrabHaptic.Value / 100f, 0f, 1f);
+
+            if (!wasHeldByPointerHand && isHeld)
             {
-                if (__instance.HeldOverlay == null || Data.IsHaptic)
-                    return;
-
-                Data.IsHaptic = true;
-                AdvancedHaptics.Rumble(__instance.HapticDeviceName == Raycaster.HapticDevice.Left, 0.001f, 40f, XConfig.GrabHaptic.Value / 100f);
+                // Just Grabbed -> Grab Haptic Pulse
+                HapticFeedback.Pulse(XSOverlayHelper.Runtime, pointer.Hand, 7000, strengthMultiplier);
+            }
+            else if (wasHeldByPointerHand && !isHeld)
+            {
+                // Just Dropped -> Drop Haptic Pulse
+                HapticFeedback.Pulse(XSOverlayHelper.Runtime, pointer.Hand, 4000, strengthMultiplier);
             }
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.GrabHaptic.Value != 0;
         }

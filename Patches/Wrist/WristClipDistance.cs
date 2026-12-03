@@ -1,30 +1,38 @@
 ﻿using HarmonyLib;
-using UnityEngine;
-using XSOverlay;
-using xsoverlay_tweak.Utils.EventBridge;
+using System;
+using System.Numerics;
+using XSOverlay.Overlays.Content.Wrist;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Wrist
 {
-    [HarmonyPatch(typeof(Unity_Overlay))]
+    [HarmonyPatch(typeof(WristPlacement))]
     internal class WristClipDistance
     {
-        [HarmonyPatch("AutoHideOverlayBasedOnHeadAngle")]
-        [HarmonyPostfix]
-        public static void AutoHideOverlayBasedOnHeadDistance(Unity_Overlay __instance)
+        private const float CentimetersToMeters = 0.01f;
+
+        [HarmonyPatch("Sample")]
+        [HarmonyPrefix]
+        public static void ClipWristByMaxDistance(SurfacePlacement previous, ref WristSettings settings, TrackedPose hand, TrackedPose head)
         {
-            if (!__instance.IsWristOverlay) return;
+            if (!IsEnabled() || !head.Valid)
+                return;
 
-            Transform transform = __instance.transform;
+            float maxDistanceMeters = Math.Max(0f, XConfig.WristClipDistance.Value) * CentimetersToMeters;
+            Vector3 headPos = head.Transform.Translation;
+            Vector3 wristPos = hand.Valid ? hand.Transform.Translation : previous.Transform.Translation;
 
-            if (__instance.WorldSpaceSceneImpostor != null)
-                transform = __instance.WorldSpaceSceneImpostor.transform;
-
-            float dist = Vector3.Distance(Overlay_Manager.Instance.head.transform.position, transform.position);
-            if (dist >= XConfig.WristClipDistance.Value * EventBridge.OneCentimetre)
+            if (Vector3.Distance(headPos, wristPos) >= maxDistanceMeters)
             {
-                if (!__instance.IsHidden)
-                    AccessTools.Method(typeof(Unity_Overlay), "FadeOverlayOut").Invoke(__instance, null);
+                // Setting ClipAngle to 0 forces WristPlacement.Sample to treat the wrist as clipped and fade out.
+                settings = settings with { ClipAngle = 0 };
             }
+        }
+
+        private static bool IsEnabled()
+        {
+            return XConfig.WristClipDistance.Value > 0f;
         }
     }
 }

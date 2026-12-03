@@ -1,44 +1,35 @@
-﻿using HarmonyLib;
-using System.Runtime.CompilerServices;
-using UnityEngine;
+using HarmonyLib;
+using System;
+using System.Reflection;
+using XSOverlay.Capture;
+using XSOverlay.Overlays.Content.Desktop;
+using XSOverlay.Platform;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
     internal class DefaultCaptureOverlayTexture
     {
-        private class OverlayData
-        {
-            public Texture2D Texture;
-        }
+        private static readonly FieldInfo SurfaceField = AccessTools.Field(typeof(DesktopOverlay), "surface");
 
-        private static readonly ConditionalWeakTable<Unity_Overlay, OverlayData> OverlayDictionary = new();
-
-        [HarmonyPatch(typeof(WindowComponentManager), "SetupWindow")]
+        [HarmonyPatch(typeof(DesktopOverlay), MethodType.Constructor, [typeof(ICaptureStream), typeof(IXrSurface), typeof(IInputTarget), typeof(SurfacePlacement)])]
         [HarmonyPostfix]
-        public static void CreateOverlayTexture(ref Unity_Overlay ___ThisOverlay)
+        public static void SetWhiteTextureOnDesktopOverlayConstructor(DesktopOverlay __instance)
         {
-            if (!IsEnable()) return;
+            if (!IsEnabled())
+                return;
 
-            Texture2D Texture = new(___ThisOverlay.renderTexWidthOverride, ___ThisOverlay.renderTexHeightOverride, TextureFormat.RGB24, false);
-
-            ___ThisOverlay.overlayTexture = Texture;
-            ___ThisOverlay.overlay.overlayTexture = Texture;
-
-            OverlayDictionary.Add(___ThisOverlay, new OverlayData { Texture = Texture });
-        }
-
-        [HarmonyPatch(typeof(WindowComponentManager), "SetNormalizedScale")]
-        [HarmonyPostfix]
-        public static void FirstNormalizeCleanip(ref Unity_Overlay ___ThisOverlay)
-        {
-            if (OverlayDictionary.TryGetValue(___ThisOverlay, out OverlayData Data))
+            if (SurfaceField?.GetValue(__instance) is IXrSurface surface)
             {
-                GameObject.Destroy(Data.Texture);
-                OverlayDictionary.Remove(___ThisOverlay);
+                int w = 512, h = 512;
+                byte[] whiteBytes = new byte[w * h * 4];
+                Array.Fill(whiteBytes, (byte)255);
+                surface.Present(w, h, whiteBytes);
             }
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.DefaultCaptureOverlayTexture.Value;
         }

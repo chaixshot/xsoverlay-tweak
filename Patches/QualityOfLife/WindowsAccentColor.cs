@@ -1,126 +1,144 @@
 ﻿using HarmonyLib;
 using Microsoft.Win32;
 using System;
-using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
-using UnityEngine;
-using XSOverlay;
+using System.Runtime.Versioning;
+using XSOverlay.Settings;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.QualityOfLife
 {
-    internal class WindowsAccentColor
+    [HarmonyPatch(typeof(SettingsStore))]
+    [SupportedOSPlatform("windows")]
+    internal partial class WindowsAccentColor
     {
-        private static UnityEngine.Color? xsoColor;
+        private record struct RgbColor(float R, float G, float B);
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
+        private static RgbColor? originalAccentColor;
+        private static bool applyingAccentColor;
+        private static bool configSubscribed;
+
+        [HarmonyPatch(MethodType.Constructor, [typeof(string)])]
         [HarmonyPostfix]
-        public static void Initialized()
+        public static void ApplyAccentColorOnSettingsStoreConstructor(SettingsStore __instance)
         {
-            XConfig.WindowsAccentColor.SettingChanged += (s, e) =>
+            SubscribeConfigChanged(__instance);
+
+            __instance.Changed += settingName => OnSettingChanged(__instance, settingName);
+
+            if (IsEnabled())
+                ApplyWindowsAccentColor(__instance);
+        }
+
+        private static void SubscribeConfigChanged(SettingsStore store)
+        {
+            if (configSubscribed || XConfig.WindowsAccentColor == null)
+                return;
+
+            configSubscribed = true;
+            XConfig.WindowsAccentColor.SettingChanged += (_, _) =>
             {
-                if (IsEnalbe())
-                    Plugin.Instance.StartCoroutine(ApplyAccentColor(XSettingsManager.Instance));
-                else
+                if (IsEnabled())
+                    ApplyWindowsAccentColor(store);
+                else if (originalAccentColor.HasValue)
                 {
-                    XSettingsManager.Instance.Settings.AccentColor = (UnityEngine.Color)xsoColor;
-                    ShootAction(XSettingsManager.Instance);
+                    ApplyRgb(store, originalAccentColor.Value);
+                    originalAccentColor = null;
                 }
             };
         }
 
-        [HarmonyPatch(typeof(XSettingsManager), "Awake")]
-        [HarmonyPostfix]
-        public static void XSettingsManagerLoaded(XSettingsManager __instance)
+        private static void OnSettingChanged(SettingsStore store, string settingName)
         {
-            if (!IsEnalbe()) return;
+            if (applyingAccentColor || !IsEnabled())
+                return;
 
-            __instance.StartCoroutine(ApplyAccentColor(__instance));
+            if (settingName is "AccentColorR" or "AccentColorG" or "AccentColorB")
+                originalAccentColor = ReadCurrentAccentColor(store);
         }
 
-        [HarmonyPatch(typeof(XSettingsManager), nameof(XSettingsManager.ChangeColorChannel))]
-        [HarmonyPostfix]
-        public static void ChangeColorChannel(XSettingsManager __instance)
+        private static void ApplyWindowsAccentColor(SettingsStore store)
         {
-            if (!IsEnalbe()) return;
+            (byte R, byte G, byte B)? windowsColor = GetWindowsAccentColor();
+            if (!windowsColor.HasValue)
+                return;
 
-            xsoColor = __instance.Settings.AccentColor;
+            originalAccentColor ??= ReadCurrentAccentColor(store);
+
+            RgbColor target = new(
+                windowsColor.Value.R / 255f,
+                windowsColor.Value.G / 255f,
+                windowsColor.Value.B / 255f);
+
+            ApplyRgb(store, target);
         }
 
-        private static IEnumerator ApplyAccentColor(XSettingsManager instance)
+        private static void ApplyRgb(SettingsStore store, RgbColor color)
         {
-            yield return new WaitForSecondsRealtime(0.2f); // Wait for real xso.AccentColor save to overlaySettings.json
-
-            System.Drawing.Color? accentColor = GetWindowsAccentColor();
-
-            if (accentColor.HasValue)
+            applyingAccentColor = true;
+            try
             {
-                xsoColor ??= instance.Settings.AccentColor;
-
-                // Use .Value to access the underlying struct's properties
-                instance.Settings.AccentColor.r = accentColor.Value.R / 255f;
-                instance.Settings.AccentColor.g = accentColor.Value.G / 255f;
-                instance.Settings.AccentColor.b = accentColor.Value.B / 255f;
-                // instance.Settings.AccentColor.a = accentColor.Value.A / 255f;
-
-                ShootAction(instance);
+                store.Set("AccentColorR", color.R.ToString("0.####", CultureInfo.InvariantCulture));
+                store.Set("AccentColorG", color.G.ToString("0.####", CultureInfo.InvariantCulture));
+                store.Set("AccentColorB", color.B.ToString("0.####", CultureInfo.InvariantCulture));
+            }
+            finally
+            {
+                applyingAccentColor = false;
             }
         }
 
-        private static void ShootAction(XSettingsManager instance)
+        private static RgbColor ReadCurrentAccentColor(SettingsStore store)
         {
-            Action<UnityEngine.Color, bool> UpdateMainColorTheme = (Action<UnityEngine.Color, bool>)AccessTools.Field(typeof(XSettingsManager), "UpdateMainColorTheme").GetValue(instance);
-            Action<UnityEngine.Color, bool> UpdateAccentColors = (Action<UnityEngine.Color, bool>)AccessTools.Field(typeof(XSettingsManager), "UpdateAccentColors").GetValue(instance);
+            Dictionary<string, float> current = store.AccentColor;
+            if (current == null)
+                return new RgbColor(1f, 1f, 1f);
 
-            UpdateAccentColors?.Invoke(UnityEngine.Color.black, arg2: false);
-            UpdateMainColorTheme?.Invoke(UnityEngine.Color.black, arg2: false);
+            return new RgbColor(
+                current.TryGetValue("r", out float r) ? r : 1f,
+                current.TryGetValue("g", out float g) ? g : 1f,
+                current.TryGetValue("b", out float b) ? b : 1f);
         }
 
-        // Native Win32 API structure fallback for Windows 7, 7.1, 8, and 8.1
-        [DllImport("dwmapi.dll", PreserveSig = false)]
-        private static extern void DwmGetColorizationColor(out uint pcrColorization, [MarshalAs(UnmanagedType.Bool)] out bool pfOpaqueBlend);
+        [LibraryImport("dwmapi.dll")]
+        private static partial int DwmGetColorizationColor(out uint pcrColorization, [MarshalAs(UnmanagedType.Bool)] out bool pfOpaqueBlend);
 
-        private static System.Drawing.Color? GetWindowsAccentColor()
+        private static (byte R, byte G, byte B)? GetWindowsAccentColor()
         {
             try
             {
-                // Windows 10 & 11 Path (Registry)
                 using RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
-                if (key != null)
+                if (key?.GetValue("AccentColor") is int accentColorDword)
                 {
-                    object accentColorObj = key.GetValue("AccentColor");
-                    if (accentColorObj is int accentColorDword)
-                    {
-                        // Registry layout holds ABGR integers on Win 10/11
-                        byte r = (byte)(accentColorDword & 0xFF);
-                        byte g = (byte)((accentColorDword >> 8) & 0xFF);
-                        byte b = (byte)((accentColorDword >> 16) & 0xFF);
-                        byte a = (byte)((accentColorDword >> 24) & 0xFF);
-
-                        return System.Drawing.Color.FromArgb(a, r, g, b);
-                    }
+                    // Registry stores ABGR on Windows 10/11
+                    byte r = (byte)(accentColorDword & 0xFF);
+                    byte g = (byte)((accentColorDword >> 8) & 0xFF);
+                    byte b = (byte)((accentColorDword >> 16) & 0xFF);
+                    return (r, g, b);
                 }
 
-                // Windows 7, 7.1, 8, & 8.1 Fallback Path (DWM Engine API)
-                // This natively queries the Aero Glass / Metro Colorization frame tint
-                DwmGetColorizationColor(out uint colorizationColor, out bool opaqueBlend);
-
-                // DwmGetColorizationColor returns raw bytes mapped as ARGB layout 
-                byte win7A = (byte)((colorizationColor >> 24) & 0xFF);
-                byte win7R = (byte)((colorizationColor >> 16) & 0xFF);
-                byte win7G = (byte)((colorizationColor >> 8) & 0xFF);
-                byte win7B = (byte)(colorizationColor & 0xFF);
-
-                return System.Drawing.Color.FromArgb(win7A, win7R, win7G, win7B);
+                int hr = DwmGetColorizationColor(out uint colorizationColor, out bool opaqueBlend);
+                if (hr == 0)
+                {
+                    // DWM returns ARGB
+                    byte r = (byte)((colorizationColor >> 16) & 0xFF);
+                    byte g = (byte)((colorizationColor >> 8) & 0xFF);
+                    byte b = (byte)(colorizationColor & 0xFF);
+                    return (r, g, b);
+                }
             }
             catch (Exception ex)
             {
-                // Safely log the environment failure and return null as requested
-                Plugin.Logger.LogError($"Error getting accent color across OS targets: {ex.Message}");
-                return null;
+                Logger.Error($"Failed to read Windows accent color: {ex.Message}");
             }
+
+            return null;
         }
 
-        private static bool IsEnalbe()
+        private static bool IsEnabled()
         {
             return XConfig.WindowsAccentColor.Value;
         }

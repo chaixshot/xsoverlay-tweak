@@ -1,258 +1,408 @@
-﻿using HarmonyLib;
-using System.Collections;
+#nullable enable
+
+using HarmonyLib;
+using System;
+using System.Numerics;
+using System.Reflection;
 using System.Threading.Tasks;
-using UnityEngine;
 using Valve.VR;
-using XSOverlay;
+using XSOverlay.Overlays.Content.Browser;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Wrist
 {
+    [HarmonyPatch]
     internal class fpsVRSocket
     {
-        private static CVROverlay Overlay;
-        private static EVROverlayError evroverlayError;
-        private static ulong fpsVRHandle = 0;
-
-        private static bool IsClosing = false;
-        private static bool IsPerformanceMonitor = false;
-        private static bool IsMediaPlayer = false;
-        private static Coroutine ClosingCoroutine;
-
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
-        [HarmonyPostfix]
-        public static void Awake()
+        public enum SocketPosition
         {
-            XSOEventSystem.OnToggleLayoutMode += (enable) =>
+            Off = 0,
+            Top = 1,
+            Bottom = 2,
+            Left = 3,
+            Right = 4
+        }
+
+        private readonly record struct BoundsRect(float MinX, float MaxX, float MinY, float MaxY);
+        private readonly record struct OverlayMetrics(float FpsWidthInMeters, float FpsHeightInMeters, float XsoWidthInMeters, float XsoHeightInMeters);
+        private struct CachedTransform
+        {
+            public bool IsRelative;
+            public uint? DeviceIndex;
+            public Matrix4x4 Matrix;
+        }
+        public static SocketPosition Position
+        {
+            get
             {
-                if (!IsEnable()) return;
+                int value = XConfig.fpsVRSocket.Value;
+                return Enum.IsDefined(typeof(SocketPosition), value) ? (SocketPosition)value : SocketPosition.Off;
+            }
+        }
 
-                if (XConfig.fpsVRSocket.Value == 1 || XConfig.fpsVRSocket.Value == 2) // Top, Bottom
-                    RefreshWristState(enable, 0.4f);
-            };
+        private const string FpsVrOverlayKey = "sb.fpsVR.ingameoverlay";
+        private const long FindRetryIntervalMs = 2000;
 
-            XSOEventSystem.OnStartStopPerformanceMonitor += (enable) =>
-            {
-                if (!IsEnable()) return;
+        private static readonly Type WorkspaceType = AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace");
+        private static readonly PropertyInfo WristResizeRegionsProp = AccessTools.Property(WorkspaceType, "WristResizeRegions");
+        private static readonly MethodInfo IsHeldMethod = AccessTools.Method(WorkspaceType, "IsHeld");
 
-                IsPerformanceMonitor = enable;
+        private static ulong fpsVrHandle;
+        private static long lastFindAttemptMs;
+        private static bool loggedFindError;
+        private static bool loggedAttached;
+        private static BrowserOverlay? wristOverlay;
+        private static CachedTransform? lastTransform;
+        private static bool shouldUpdate = false;
+        private static bool firstVisible = true;
+        private static bool isPerformanceMonitor;
+        private static bool isMediaPlayer;
+        private static bool isEditMode;
 
-                if (XConfig.fpsVRSocket.Value == 1 || XConfig.fpsVRSocket.Value == 2) // Top, Bottom
-                    RefreshWristState(enable, 0.1f);
-            };
 
-            CustomAPI.OnToggleMediaPlayer += (enable, byClick) =>
-            {
-                if (!IsEnable()) return;
-
-                IsMediaPlayer = enable;
-
-                if (XConfig.fpsVRSocket.Value == 2) // Bottom
-                    RefreshWristState(enable, 0.1f);
-            };
-
+        static fpsVRSocket()
+        {
             XConfig.fpsVRSocket.SettingChanged += (sender, args) =>
             {
-                if (!IsEnable()) return;
-
-                ChangefpsVRTranform();
+                ResetCachedTransform();
+                Logger.Info($"Setting changed: fpsVRSocket = {XConfig.fpsVRSocket.Value}");
             };
 
-            XConfig.HideInvalidBattery.SettingChanged += async (sender, args) =>
+            XConfig.HideInvalidBattery.SettingChanged += (sender, args) =>
             {
-                if (!IsEnable()) return;
-
-                await Task.Delay(100); // Forget why is here
-                ChangefpsVRTranform();
+                if (!IsEnabled()) return;
+                ResetCachedTransform();
             };
 
             XConfig.HideBattery.SettingChanged += (sender, args) =>
             {
-                if (!IsEnable()) return;
+                if (!IsEnabled()) return;
+                ResetCachedTransform();
+            };
 
-                ChangefpsVRTranform();
+            CustomAPI.OnStartStopPerformanceMonitor += (enable) =>
+            {
+                if (!IsEnabled()) return;
+                isPerformanceMonitor = enable;
+                ResetCachedTransform();
+            };
+
+            CustomAPI.OnToggleMediaPlayer += (enable, byClick) =>
+            {
+                if (!IsEnabled()) return;
+                isMediaPlayer = enable;
+                ResetCachedTransform();
             };
         }
 
-        [HarmonyPatch(typeof(Unity_Overlay), "FadeOverlayIn")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
         [HarmonyPostfix]
-        public static void WristOverlayFadedIn(Unity_Overlay __instance)
+        public static async void OnSetEditMode(bool enabled)
         {
-            if (!IsEnable()) return;
+            if (!IsEnabled())
+                return;
 
-            if (__instance.IsWristOverlay)
-                if (!IsClosing)
-                    if (__instance.overlay.overlayTexture == null) // First visible
-                        RefreshWristState(false, 0.1f); // Wait for IsHidden == false to fire UpdateTexture()
-                    else
-                        ChangefpsVRTranform();
+            isEditMode = enabled;
+
+            if (!isEditMode)
+                await Task.Delay(400);
+
+            ResetCachedTransform();
         }
 
-        [HarmonyPatch(typeof(WindowMovementManager), "DoScaleWindowFixed")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
         [HarmonyPostfix]
-        public static void UpdateOnScaling(Unity_Overlay activeOverlay)
+        public static void CaptureWristOverlay(string name, BrowserOverlay __result)
         {
-            if (!IsEnable()) return;
-
-            if (WristOverlay.Instance.overlay == activeOverlay)
-                ChangefpsVRTranform();
+            if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
+                wristOverlay = __result;
         }
 
-        [HarmonyPatch(typeof(WindowMovementManager), "DetermineIfOverlayShouldBeCurved")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "TrackWrist")]
         [HarmonyPostfix]
-        public static void UpdateOnMoving(Unity_Overlay overlay)
+        public static void PositionFpsVrOverlayOnWristTrack(object __instance)
         {
-            if (!IsEnable()) return;
+            if (!IsEnabled() || wristOverlay == null)
+                return;
 
-            if (WristOverlay.Instance.overlay == overlay)
-                ChangefpsVRTranform();
-        }
+            if (!IsWristHeld(__instance) && !shouldUpdate)
+                return;
 
-        private static void ChangefpsVRTranform()
-        {
-            if (fpsVRHandle == 0)
+            SurfacePlacement placement = wristOverlay.Placement;
+            bool isVisible = placement.Visible && placement.Opacity > 0.005f && wristOverlay.FrameWidth > 0 && wristOverlay.FrameHeight > 0;
+
+            if (!isVisible)
+                return;
+
+            if (firstVisible)
             {
-                Overlay = OpenVR.Overlay;
-                evroverlayError = Overlay.FindOverlay("sb.fpsVR.ingameoverlay", ref fpsVRHandle);
-
-                if (evroverlayError != EVROverlayError.None)
-                    Plugin.Logger.LogError(evroverlayError.ToString());
+                shouldUpdate = true;
+                firstVisible = false;
             }
 
-            if (fpsVRHandle == 0 || WristOverlay.Instance == null || WristOverlay.Instance.overlay.overlay.overlayTexture == null) return;
+            CVROverlay? overlay = OpenVR.Overlay;
+            if (overlay == null || !EnsureFpsVrHandle(overlay))
+                return;
 
-            // Get the real runtime physical sizes directly from the active XSOverlay instance metrics
-            float xsoWidth = WristOverlay.Instance.overlay.overlay.overlayTexture.width;
-            float xsoHeight = WristOverlay.Instance.overlay.overlay.overlayTexture.height;
-            float xsoWidthInMeters = WristOverlay.Instance.overlay.overlay.overlayWidthInMeters;
-            float xsoHeightInMeters = xsoWidthInMeters * ((float)xsoHeight / xsoWidth);
+            if (!TryGetOverlayMetrics(overlay, wristOverlay, placement, out OverlayMetrics metrics))
+                return;
+
+            BoundsRect bounds = GetVisibleBounds(__instance);
+            (float xOffset, float yOffset) = ComputeLocalOffset(placement, metrics, bounds);
+
+            Matrix4x4 targetWorld = Matrix4x4.CreateTranslation(xOffset, yOffset, 0f) * placement.Transform;
+            ApplyOverlayTransform(overlay, placement, targetWorld);
+
+            shouldUpdate = false;
+        }
+
+        private static void ResetCachedTransform()
+        {
+            lastTransform = null;
+            shouldUpdate = true;
+        }
+
+        private static bool IsWristHeld(object workspace)
+        {
+            if (workspace == null || wristOverlay == null || IsHeldMethod == null)
+                return false;
+
+            return (IsHeldMethod.Invoke(workspace, [wristOverlay]) as bool?) ?? false;
+        }
+
+        private static bool EnsureFpsVrHandle(CVROverlay overlay)
+        {
+            if (fpsVrHandle != 0)
+                return true;
+
+            long now = Environment.TickCount64;
+            if (now - lastFindAttemptMs < FindRetryIntervalMs)
+                return false;
+
+            lastFindAttemptMs = now;
+
+            ulong handle = 0;
+            EVROverlayError err = overlay.FindOverlay(FpsVrOverlayKey, ref handle);
+            if (err == EVROverlayError.None && handle != 0)
+            {
+                fpsVrHandle = handle;
+                loggedFindError = false;
+
+                if (!loggedAttached)
+                {
+                    loggedAttached = true;
+                    Logger.Info($"Attached to '{FpsVrOverlayKey}' (handle={handle}, position={Position}).");
+                }
+                return true;
+            }
+
+            if (!loggedFindError)
+            {
+                loggedFindError = true;
+                Logger.Warning($"'{FpsVrOverlayKey}' not found yet ({err}). Will keep polling.");
+            }
+            return false;
+        }
+
+        private static bool TryGetOverlayMetrics(CVROverlay overlay, BrowserOverlay wristView, SurfacePlacement placement, out OverlayMetrics metrics)
+        {
+            metrics = default;
 
             uint fpsWidth = 0;
             uint fpsHeight = 0;
-            Overlay.GetOverlayTextureSize(fpsVRHandle, ref fpsWidth, ref fpsHeight);
+            EVROverlayError err = overlay.GetOverlayTextureSize(fpsVrHandle, ref fpsWidth, ref fpsHeight);
+            if (HandleOverlayError(err) || fpsWidth == 0 || fpsHeight == 0)
+                return false;
+
             float fpsWidthInMeters = 0f;
-            Overlay.GetOverlayWidthInMeters(fpsVRHandle, ref fpsWidthInMeters);// Fetch the native tracking target widths from the external fpsVR application layout
-            float fpsHeightInMeters = fpsWidthInMeters * ((float)fpsHeight / fpsWidth); // Extrapolate fpsVR Height using its real rendering aspect ratio context
+            err = overlay.GetOverlayWidthInMeters(fpsVrHandle, ref fpsWidthInMeters);
+            if (HandleOverlayError(err) || fpsWidthInMeters <= 0f)
+                return false;
 
-            VROverlayTransformType transformType = WristOverlay.Instance.overlay.overlay.overlayTransformType;
-            HmdMatrix34_t overlayTransform = WristOverlay.Instance.overlay.overlay.overlayTransform;
+            float fpsHeightInMeters = fpsWidthInMeters * ((float)fpsHeight / fpsWidth);
+            float xsoWidthInMeters = placement.Width;
+            float xsoHeightInMeters = xsoWidthInMeters * ((float)wristView.FrameHeight / wristView.FrameWidth);
 
-            // Calculate alignment steps
-            if (XConfig.fpsVRSocket.Value == 1) // Top
+            metrics = new OverlayMetrics(fpsWidthInMeters, fpsHeightInMeters, xsoWidthInMeters, xsoHeightInMeters);
+            return true;
+        }
+
+        private static void ApplyOverlayTransform(CVROverlay overlay, SurfacePlacement placement, Matrix4x4 targetWorld)
+        {
+            if (placement.Parent is TrackedPose parent && parent.Valid && parent.DeviceIndex is uint deviceIndex)
             {
-                float yOffset = (xsoHeightInMeters / 2f) + (fpsHeightInMeters / 2f);
+                if (!Matrix4x4.Invert(parent.Transform, out Matrix4x4 invParent))
+                    return;
 
-                if (Overlay_Manager.Instance.editMode)
-                    yOffset += (xsoHeightInMeters * -0.05f);
-                else
+                Matrix4x4 relative = targetWorld * invParent;
+                CachedTransform candidate = new()
                 {
-                    if (IsPerformanceMonitor)
-                        yOffset += (xsoHeightInMeters * -0.2f);
-                    else
-                        yOffset += (xsoHeightInMeters * -0.3f);
+                    IsRelative = true,
+                    DeviceIndex = deviceIndex,
+                    Matrix = relative
+                };
+
+                if (IsSameTransform(lastTransform, candidate))
+                    return;
+
+                HmdMatrix34_t hmdMatrix = ToHmdMatrix34(relative);
+                EVROverlayError err = overlay.SetOverlayTransformTrackedDeviceRelative(fpsVrHandle, deviceIndex, ref hmdMatrix);
+                if (!HandleOverlayError(err))
+                    lastTransform = candidate;
+            }
+            else
+            {
+                CachedTransform candidate = new()
+                {
+                    IsRelative = false,
+                    DeviceIndex = null,
+                    Matrix = targetWorld
+                };
+
+                if (IsSameTransform(lastTransform, candidate))
+                    return;
+
+                HmdMatrix34_t hmdMatrix = ToHmdMatrix34(targetWorld);
+                EVROverlayError err = overlay.SetOverlayTransformAbsolute(
+                    fpsVrHandle,
+                    ETrackingUniverseOrigin.TrackingUniverseStanding,
+                    ref hmdMatrix);
+
+                if (!HandleOverlayError(err))
+                    lastTransform = candidate;
+            }
+        }
+
+        private static bool IsSameTransform(CachedTransform? previous, CachedTransform current)
+        {
+            return previous.HasValue
+                   && previous.Value.IsRelative == current.IsRelative
+                   && previous.Value.DeviceIndex == current.DeviceIndex
+                   && previous.Value.Matrix == current.Matrix;
+        }
+
+        private static bool HandleOverlayError(EVROverlayError err)
+        {
+            if (err == EVROverlayError.None)
+                return false;
+
+            if (err == EVROverlayError.UnknownOverlay || err == EVROverlayError.InvalidHandle)
+            {
+                fpsVrHandle = 0;
+                loggedAttached = false;
+                ResetCachedTransform();
+            }
+
+            Logger.Error($"OpenVR overlay error: {err}");
+            return true;
+        }
+
+        private static BoundsRect GetVisibleBounds(object workspace)
+        {
+            static float Clamp01(float v) => Math.Clamp(v, 0f, 1f);
+
+            if (WristResizeRegionsProp?.GetValue(workspace) is ResizeHandleRegion[] regions && regions.Length > 0)
+            {
+                float minX = 1f, maxX = 0f, minY = 1f, maxY = 0f;
+
+                foreach (ResizeHandleRegion region in regions)
+                {
+                    minX = Math.Min(minX, region.X);
+                    minY = Math.Min(minY, region.Y);
+                    maxX = Math.Max(maxX, region.X + region.Width);
+                    maxY = Math.Max(maxY, region.Y + region.Height);
                 }
 
-                overlayTransform = AddOffset(overlayTransform, new Vector3(0f, yOffset, 0f), Quaternion.identity);
-            }
-            else if (XConfig.fpsVRSocket.Value == 2) // Bottom
-            {
-                float yOffset = -((xsoHeightInMeters / 2f) + (fpsHeightInMeters / 2f));
-                bool isBattery = !HideInvalidBattery.IsEnable() && !HideInvalidBattery.Devices.Count.Equals(0);
+                minX = Clamp01(minX);
+                maxX = Clamp01(maxX);
+                minY = Clamp01(minY);
+                maxY = Clamp01(maxY);
 
-                yOffset += (xsoHeightInMeters * +0.3f);
-
-                if (IsPerformanceMonitor && Overlay_Manager.Instance.editMode && !isBattery)
-                    yOffset += (xsoHeightInMeters * -0.23f);
-                else if (IsMediaPlayer)
-                    yOffset += (xsoHeightInMeters * -0.16f);
-                else if (IsPerformanceMonitor && !isBattery)
-                    yOffset += (xsoHeightInMeters * -0.08f);
-
-                if (!isBattery)
-                    yOffset += (xsoHeightInMeters * +0.15f);
-
-                overlayTransform = AddOffset(overlayTransform, new Vector3(0f, yOffset, 0f), Quaternion.identity);
-            }
-            else if (XConfig.fpsVRSocket.Value == 3) // Left
-            {
-                float xOffset = -((xsoWidthInMeters / 2f) + (fpsWidthInMeters / 2f));
-                overlayTransform = AddOffset(overlayTransform, new Vector3(xOffset, 0f, 0f), Quaternion.identity);
-            }
-            else if (XConfig.fpsVRSocket.Value == 4) // Right
-            {
-                float xOffset = (xsoWidthInMeters / 2f) + (fpsWidthInMeters / 2f);
-                overlayTransform = AddOffset(overlayTransform, new Vector3(xOffset, 0f, 0f), Quaternion.identity);
+                if (maxX > minX && maxY > minY)
+                    return new BoundsRect(minX, maxX, minY, maxY);
             }
 
-            if (transformType == VROverlayTransformType.VROverlayTransform_Absolute || transformType != VROverlayTransformType.VROverlayTransform_TrackedDeviceRelative) // Floating
-            {
-                //ETrackingUniverseOrigin overlayTransformAbsoluteTrackingOrigin = WristOverlay.Instance.overlay.overlay.overlayTransformAbsoluteTrackingOrigin;
-                //evroverlayError = Overlay.SetOverlayTransformAbsolute(fpsVRHandle, overlayTransformAbsoluteTrackingOrigin, ref overlayTransform);
-            }
-            else // ExecuteJava tracking changes to the target handle destination
-            {
-                uint overlayTransformTrackedDeviceRelativeIndex = WristOverlay.Instance.overlay.overlay.overlayTransformTrackedDeviceRelativeIndex;
-                evroverlayError = Overlay.SetOverlayTransformTrackedDeviceRelative(fpsVRHandle, overlayTransformTrackedDeviceRelativeIndex, ref overlayTransform);
-            }
-
-            if (evroverlayError != EVROverlayError.None)
-                Plugin.Logger.LogError(evroverlayError.ToString());
+            return new BoundsRect(0f, 1f, 0f, 1f);
         }
 
-        private static IEnumerator ClosingDelay(float delay)
+        private static (float xOffset, float yOffset) ComputeLocalOffset(SurfacePlacement placement, OverlayMetrics metrics, BoundsRect bounds)
         {
-            yield return new WaitForSeconds(delay);
+            if (wristOverlay == null)
+                return (0f, 0f);
 
-            ChangefpsVRTranform();
-            ClosingCoroutine = null;
-            IsClosing = false;
+            // Get the real runtime physical sizes directly from the active XSOverlay instance metrics
+            float xsoWidthInMeters = metrics.XsoWidthInMeters;
+            float xsoHeightInMeters = metrics.XsoHeightInMeters;
+
+            float fpsHeightInMeters = metrics.FpsHeightInMeters;
+            float fpsWidthInMeters = metrics.FpsWidthInMeters;
+
+            switch (Position)
+            {
+                case SocketPosition.Top:
+                    {
+                        float fpsHeight = (fpsHeightInMeters / 2f) - 0.03f;
+
+                        if (isEditMode)
+                            fpsHeight += 0.03f;
+                        else if (isPerformanceMonitor)
+                            fpsHeight += 0.01f;
+
+                        return (0f, (xsoHeightInMeters / 2f) + fpsHeight);
+                    }
+                case SocketPosition.Bottom:
+                    {
+                        float xsoHeight = (xsoHeightInMeters / 2f) - 0.01f;
+                        bool hasBattery = !HideInvalidBattery.IsEnabled() || !HideInvalidBattery.Devices.Count.Equals(0);
+
+                        if (!hasBattery)
+                            xsoHeight -= 0.02f;
+
+                        if (isMediaPlayer)
+                            xsoHeight += 0.02f;
+                        else if (isPerformanceMonitor && !hasBattery)
+                            xsoHeight += 0.013f;
+
+                        return (0f, -xsoHeight);
+                    }
+                case SocketPosition.Left:
+                    {
+                        float xOffset = -((xsoWidthInMeters / 2f) + (fpsWidthInMeters / 2f));
+                        return (xOffset, 0f);
+                    }
+                case SocketPosition.Right:
+                    {
+                        float xOffset = (xsoWidthInMeters / 2f) + (fpsWidthInMeters / 2f);
+                        return (xOffset, 0f);
+                    }
+                default:
+                    return (0f, 0f);
+            }
         }
 
-        private static HmdMatrix34_t AddOffset(HmdMatrix34_t a, Vector3 posOffset, Quaternion rotOffset)
+        private static HmdMatrix34_t ToHmdMatrix34(Matrix4x4 m)
         {
-            Matrix4x4 bMat = Matrix4x4.TRS(posOffset, rotOffset, Vector3.one);
-
-            HmdMatrix34_t result = new()
+            return new HmdMatrix34_t
             {
-                // Row 0
-                m0 = (a.m0 * bMat.m00) + (a.m1 * bMat.m10) + (a.m2 * bMat.m20),
-                m1 = (a.m0 * bMat.m01) + (a.m1 * bMat.m11) + (a.m2 * bMat.m21),
-                m2 = (a.m0 * bMat.m02) + (a.m1 * bMat.m12) + (a.m2 * bMat.m22),
-                m3 = (a.m0 * bMat.m03) + (a.m1 * bMat.m13) + (a.m2 * bMat.m23) + a.m3,
-
-                // Row 1
-                m4 = (a.m4 * bMat.m00) + (a.m5 * bMat.m10) + (a.m6 * bMat.m20),
-                m5 = (a.m4 * bMat.m01) + (a.m5 * bMat.m11) + (a.m6 * bMat.m21),
-                m6 = (a.m4 * bMat.m02) + (a.m5 * bMat.m12) + (a.m6 * bMat.m22),
-                m7 = (a.m4 * bMat.m03) + (a.m5 * bMat.m13) + (a.m6 * bMat.m23) + a.m7,
-
-                // Row 2
-                m8 = (a.m8 * bMat.m00) + (a.m9 * bMat.m10) + (a.m10 * bMat.m20),
-                m9 = (a.m8 * bMat.m01) + (a.m9 * bMat.m11) + (a.m10 * bMat.m21),
-                m10 = (a.m8 * bMat.m02) + (a.m9 * bMat.m12) + (a.m10 * bMat.m22),
-                m11 = (a.m8 * bMat.m03) + (a.m9 * bMat.m13) + (a.m10 * bMat.m23) + a.m11
+                m0 = m.M11,
+                m1 = m.M21,
+                m2 = m.M31,
+                m3 = m.M41,
+                m4 = m.M12,
+                m5 = m.M22,
+                m6 = m.M32,
+                m7 = m.M42,
+                m8 = m.M13,
+                m9 = m.M23,
+                m10 = m.M33,
+                m11 = m.M43
             };
-
-            return result;
         }
 
-        private static void RefreshWristState(bool enable, float delay = 0f)
-        {
-            if (ClosingCoroutine != null)
-            {
-                Plugin.Instance.StopCoroutine(ClosingCoroutine);
-                ClosingCoroutine = null;
-            }
-
-            IsClosing = !enable;
-
-            if (IsClosing)
-                ClosingCoroutine = Plugin.Instance.StartCoroutine(ClosingDelay(delay));
-            else
-                ChangefpsVRTranform();
-        }
-
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.fpsVRSocket.Value != 0;
         }

@@ -1,9 +1,6 @@
 ﻿using HarmonyLib;
 using System;
-using System.Runtime.InteropServices;
-using XSOverlay;
-using xsoverlay_tweak.Patches.Mouse;
-using xsoverlay_tweak.Utils.EventBridge;
+using xsoverlay_tweak.Config;
 using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
@@ -12,48 +9,49 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
     {
         private static IntPtr hookHandle;
         private static WinEventDelegate hookDelegate;
+        private static bool isEditModeEnabled;
 
         private static event Action<bool> OnFocusedWindowChanged;
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
-        [HarmonyPostfix]
-        public static void ListenForConfigChange()
+        static FocusWindowElevated()
         {
             if (IsXSOverlayElevated()) return;
 
             XConfig.FocusWindowElevated.SettingChanged += (sender, args) =>
             {
-                if (IsEnable())
+                if (IsEnabled())
                     SetupHook();
                 else
                     ShutdownHook();
             };
 
-            // Toggle edit mode and focused window is elevated
-            XSOEventSystem.OnToggleLayoutMode += async (IsShow) =>
-            {
-                if (IsEnable() && IsCurrentWindowElevated())
-                    DoTask();
-            };
-
-            // Hovering desktop capture and new focus window is elevated
             OnFocusedWindowChanged += async (isElevated) =>
             {
                 if (isElevated)
                     DoTask();
             };
 
-            if (IsEnable())
+            if (IsEnabled())
                 SetupHook();
 
             AppDomain.CurrentDomain.ProcessExit += (s, e) => ShutdownHook();
         }
 
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
+        [HarmonyPostfix]
+        public static void ListenForConfigChange(bool enabled)
+        {
+            if (IsXSOverlayElevated()) return;
+
+            isEditModeEnabled = enabled;
+
+            if (enabled && IsEnabled() && IsCurrentWindowElevated())
+                DoTask();
+        }
+
         private static async void DoTask()
         {
-            bool inActive = EventBridge.IsHoverAnyDesktopOrWindowCapture() || Overlay_Manager.Instance.editMode;
-
-            if (inActive && !PhysicalMouseDetector.IsPhysicalMovement)
+            if (IsInactiveContext(isEditModeEnabled))
             {
                 switch (XConfig.FocusWindowElevated.Value)
                 {
@@ -72,19 +70,6 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             }
         }
 
-        /// <summary>
-        /// Checks if the currently executing application/mod has Administrator privileges.
-        /// </summary>
-        private static bool IsXSOverlayElevated()
-        {
-            IntPtr myHwnd = System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle;
-
-            if (myHwnd != IntPtr.Zero)
-                return IsWindowElevated(myHwnd);
-
-            return false;
-        }
-
         private static bool IsCurrentWindowElevated()
         {
             IntPtr hwnd = GetForegroundWindow();
@@ -97,56 +82,6 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
             bool isElevated = IsWindowElevated(hwnd);
             OnFocusedWindowChanged?.Invoke(isElevated);
-        }
-
-        private static bool IsWindowElevated(IntPtr hWnd)
-        {
-            if (hWnd == IntPtr.Zero) return false;
-
-            // Allocate memory for the Process ID because of the specific P/Invoke signature provided
-            IntPtr pidPtr = Marshal.AllocHGlobal(sizeof(uint));
-            IntPtr hProcess = IntPtr.Zero;
-            IntPtr hToken = IntPtr.Zero;
-            IntPtr pElevationType = IntPtr.Zero;
-
-            try
-            {
-                // Get the Process ID from the Window Handle
-                GetWindowThreadProcessId(hWnd, pidPtr);
-                uint processId = (uint)Marshal.ReadInt32(pidPtr);
-                if (processId == 0) return false;
-
-                // Open the process with limited query rights
-                hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
-                if (hProcess == IntPtr.Zero) return false;
-
-                // Open the process's access token
-                if (!OpenProcessToken(hProcess, TOKEN_QUERY, out hToken)) return true;
-
-                // Query the TokenElevationType
-                pElevationType = Marshal.AllocHGlobal(sizeof(int));
-                if (GetTokenInformation(hToken, TokenElevationType, pElevationType, sizeof(int), out uint returnLength))
-                {
-                    int elevationType = Marshal.ReadInt32(pElevationType);
-
-                    // TokenElevationTypeFull (2) means the process is running elevated (as Admin)
-                    return elevationType == TokenElevationTypeFull;
-                }
-            }
-            catch (Exception ex)
-            {
-                Plugin.Logger.LogError($"Error checking window elevation: {ex.Message}");
-            }
-            finally
-            {
-                // Clean up all allocated unmanaged memory and handles
-                if (pidPtr != IntPtr.Zero) Marshal.FreeHGlobal(pidPtr);
-                if (pElevationType != IntPtr.Zero) Marshal.FreeHGlobal(pElevationType);
-                if (hToken != IntPtr.Zero) CloseHandle(hToken);
-                if (hProcess != IntPtr.Zero) CloseHandle(hProcess);
-            }
-
-            return false;
         }
 
         private static void SetupHook()
@@ -169,7 +104,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             hookDelegate = null;
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.FocusWindowElevated.Value != 0;
         }

@@ -1,9 +1,13 @@
 ﻿using HarmonyLib;
 using System;
+using System.Drawing;
 using System.Runtime.InteropServices;
-using UnityEngine;
-using XSOverlay;
-using xsoverlay_tweak.Utils.EventBridge;
+using XSOverlay.Overlays.Content;
+using XSOverlay.Overlays.Content.Desktop;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.Platform.Windows;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Patches.Mouse;
 
 namespace xsoverlay_tweak.Patches.Cursor
 {
@@ -11,53 +15,58 @@ namespace xsoverlay_tweak.Patches.Cursor
     {
         [DllImport("user32.dll")]
         private static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, int dwExtraInfo);
+
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool SetCursorPos(int x, int y);
 
         private const uint MOUSEEVENTF_MOVE = 0x0001;
-        private static float lastTriggerTime;
+        private static long lastTriggerTime;
         private static int lastX;
         private static int lastY;
 
-        [HarmonyPatch(typeof(DeviceManager), "Start")]
-        [HarmonyPostfix]
-        public static async void DismissHover()
+        [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
+        [HarmonyPrefix]
+        public static void DismissHover(ControllerPointer __instance, IOverlayContent target)
         {
-            EventBridge.OnSwitchHoveringOverlay += async (raycaster, overlay, previousOverlay) =>
-            {
-                if (EventBridge.IsOverlayDesktpOrWindowCapture(previousOverlay))
-                {
-                    SetCursorPos(0, 0);
-                    mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
+            if (!IsEnabled())
+                return;
 
-                    SetCursorPos(lastX, lastY);
-                }
-            };
+            IOverlayContent previousOverlay = __instance.Hovered;
+            if (previousOverlay is DesktopOverlay && previousOverlay != target)
+            {
+                SetCursorPos(0, 0);
+                mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
+
+                SetCursorPos(lastX, lastY);
+            }
         }
 
-        [HarmonyPatch(typeof(MouseOperations), nameof(MouseOperations.SetCursorPosition))]
+        [HarmonyPatch(typeof(DesktopMouseControl), "Moved")]
         [HarmonyPostfix]
-        public static void SetCursorPosition(int x, int y)
+        public static void SetCursorPosition(Point point)
         {
-            if (!IsEnable()) return;
+            if (!IsEnabled())
+                return;
 
-            if (Time.unscaledTime - lastTriggerTime >= 0.05f) // ~20 FPS
+            long now = Environment.TickCount64;
+            if (now - lastTriggerTime >= 50) // ~20 FPS (50ms)
             {
-                if (Math.Abs(x - lastX) > 20 || Math.Abs(y - lastY) > 20)
+                if (Math.Abs(point.X - lastX) > 20 || Math.Abs(point.Y - lastY) > 20)
                 {
-                    lastTriggerTime = Time.unscaledTime;
+                    lastTriggerTime = now;
                     mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
+                    SetCursorPos(point.X, point.Y);
 
-                    lastX = x;
-                    lastY = y;
+                    lastX = point.X;
+                    lastY = point.Y;
                 }
             }
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
-            return XConfig.CursorMovingInteractionFix.Value;
+            return XConfig.CursorMovingInteractionFix.Value && !PhysicalMouseDetector.IsPhysicalMovement;
         }
     }
 }

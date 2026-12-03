@@ -1,20 +1,21 @@
-﻿using HarmonyLib;
-using System.Threading.Tasks;
-using Vuplex.WebView;
-using XSOverlay;
-using XSOverlay.WebApp;
+using HarmonyLib;
+using System;
+using XSOverlay.Browser;
+using XSOverlay.Overlays.Content.Browser;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Keyboard
 {
     internal class KeyboardHoldingIndicator
     {
-        private const string styleId = "KeyboardHoldingIndicator";
-        private static IWebView _keyboardWebView;
+        private const string StyleId = "KeyboardHoldingIndicator";
+        private static BrowserOverlay keyboardOverlay;
 
-        private const string cssJS = @"
+        private const string CssJs = @"
             (function() {
                 if (!document.head) return;
-                const id = '" + styleId + @"';
+                const id = '" + StyleId + @"';
                 let style = document.getElementById(id);
                 if (!style) {
                     style = document.createElement('style');
@@ -22,9 +23,12 @@ namespace xsoverlay_tweak.Patches.Keyboard
                     document.head.appendChild(style);
                 }
                 style.textContent = `
-                    /* Key Active (Separated) */
-                    #keyboard-container .key.active {
+                    /* Key Active & Sticky Shrink Effect */
+                    #keyboard-container .key.active,
+                    #keyboard-container .key.sticky,
+                    #keyboard-container .key.pressed {
                         box-shadow: 0 0 0 2px var(--theme-accent) !important;
+                        transform: scale(0.9) !important;
                         scale: 0.9 !important;
                         z-index: 105 !important;
                     }
@@ -34,10 +38,12 @@ namespace xsoverlay_tweak.Patches.Keyboard
                         transition: all 0.025s ease-out !important;
                     }
 
-                    /* Override framework high specificity on button click/press */
+                    /* Override high specificity on button click/press/sticky */
                     #keyboard-container .keyboard-control:active,
                     #keyboard-container .keyboard-control.active,
-                    #keyboard-container .keyboard-control.pressed {
+                    #keyboard-container .keyboard-control.pressed,
+                    #keyboard-container .key.active,
+                    #keyboard-container .key.sticky {
                         transform: scale(0.9) !important;
                         scale: 0.9 !important;
                         background-color: color-mix(in srgb, var(--theme-hi) 60%, var(--theme-dark)) !important;
@@ -45,60 +51,52 @@ namespace xsoverlay_tweak.Patches.Keyboard
                 `;
             })();";
 
-        private const string undoJS = @"
+        private const string UndoJs = @"
             (function() {
-                const style = document.getElementById('" + styleId + @"');
+                const style = document.getElementById('" + StyleId + @"');
                 if (style) {
                     style.remove();
                 }
             })();";
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
-        [HarmonyPostfix]
-        public static void ListenConfigChange()
+        static KeyboardHoldingIndicator()
         {
-            XConfig.KeyboardHoldingIndicator.SettingChanged += (sender, args) =>
+            XConfig.KeyboardHoldingIndicator?.SettingChanged += (sender, args) =>
             {
-                UpdateStyleState();
+                ApplyOrRemoveKeyboardHoldingStyle();
             };
         }
 
-        [HarmonyPatch(typeof(Overlay_Manager), "OnRegisterWebviewOverlay")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
         [HarmonyPostfix]
-        public static void WebviewKeyboardLoaded(OverlayWebView wv)
+        public static void CaptureKeyboardOverlay(string name, BrowserOverlay __result)
         {
-            if (wv.UserInterfaceSelection == OverlayWebView.UserInterfacePaths.Keyboard)
+            if (string.Equals(name, "Keyboard", StringComparison.OrdinalIgnoreCase))
             {
-                wv.WebViewReady += (IWebView) =>
-                {
-                    _keyboardWebView = wv._webView.WebView;
-
-                    Task.Run(async () =>
-                    {
-                        await Task.Delay(1000);
-                        UpdateStyleState();
-                    });
-                };
+                keyboardOverlay = __result;
+                ApplyOrRemoveKeyboardHoldingStyle();
             }
         }
 
-        public static void UpdateStyleState()
+        public static void ApplyOrRemoveKeyboardHoldingStyle()
         {
-            if (_keyboardWebView == null) return;
+            if (keyboardOverlay == null)
+                return;
 
-            if (IsEnable())
-                _keyboardWebView.ExecuteJavaScript(cssJS, (result) =>
-                {
-                    //Plugin.Logger.LogError($"[Keyboard] {result}");
-                });
+            IBrowserSession session = keyboardOverlay.Browser;
+            bool enable = IsEnabled();
+            string key = enable ? "KeyboardHolding_Css" : "KeyboardHolding_Undo";
+
+            if (enable)
+                JsExecutor.ResetKey(session, "KeyboardHolding_Undo");
             else
-                _keyboardWebView.ExecuteJavaScript(undoJS, (result) =>
-                {
-                    //Plugin.Logger.LogError($"[Keyboard] {result}");
-                });
+                JsExecutor.ResetKey(session, "KeyboardHolding_Css");
+
+            string script = enable ? CssJs : UndoJs;
+            JsExecutor.ExecuteOnce(session, key, script, delayMs: 500, logTag: "KeyboardHoldingIndicator");
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.KeyboardHoldingIndicator.Value;
         }

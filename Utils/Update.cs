@@ -1,8 +1,8 @@
-﻿using System;
+﻿using Newtonsoft.Json.Linq;
+using System;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Valve.Newtonsoft.Json.Linq;
 
 namespace xsoverlay_tweak.Utils
 {

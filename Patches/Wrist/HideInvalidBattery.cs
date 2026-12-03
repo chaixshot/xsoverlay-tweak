@@ -1,58 +1,69 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System.Collections.Generic;
-using System.Linq;
-using Valve.Newtonsoft.Json;
-using XSOverlay.WebApp;
-using XSOverlay.Websockets.API;
+using System.Text.Json.Nodes;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Wrist
 {
     internal class HideInvalidBattery
     {
-        public static Dictionary<uint, DeviceManager.Device> Devices;
+        public static List<JsonObject> Devices = [];
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
-        [HarmonyPostfix]
-        public static void ListenForConfigChange()
-        {
-            XConfig.HideInvalidBattery.SettingChanged += (sender, args) =>
-            {
-                ServerClientBridge.Instance.Api.Commands["RequestDeviceInformation"]("systemui_GlobalToolbar", "", "");
-            };
-        }
-
-        [HarmonyPatch(typeof(ApiHandler), "OnRequestDeviceInformation")]
+        [HarmonyPatch("XSOverlay.App.HostCommands", "Reply")]
         [HarmonyPrefix]
-        public static bool UpdateDevices(ApiHandler __instance, string sender, string data)
+        public static void DeviceManager(string command, ref object body)
         {
-            Devices = new(DeviceManager.Instance.Devices);
+            if (!IsEnabled()) return;
 
-            if (!IsEnable()) return true;
+            Devices.Clear();
+            if (command != "UpdateDeviceInformation") return;
 
             if (IsHideEnable())
-                Devices = [];
-            else
             {
-                foreach (KeyValuePair<uint, DeviceManager.Device> item in Devices.ToList())
-                    if (item.Value.battery == 0 || !item.Value.isSupported)
-                        Devices.Remove(item.Key);
+                body = new JsonArray();
+                return;
             }
 
-            IOrderedEnumerable<DeviceManager.Device> orderedEnumerable = from x in Devices.Values.ToList<DeviceManager.Device>()
-                                                                         orderby x.classification, x.id == OVR_Pose_Handler.instance.leftIndex descending, x.id
-                                                                         select x;
+            if (body is JsonArray jsonArray)
+            {
+                List<JsonNode> toRemove = [];
 
-            __instance.SendMessage("UpdateDeviceInformation", JsonConvert.SerializeObject(orderedEnumerable), null, sender);
+                foreach (var node in jsonArray)
+                {
+                    if (node is JsonObject obj)
+                    {
+                        float battery = 1f;
+                        if (obj.TryGetPropertyValue("Battery", out var batNode) || obj.TryGetPropertyValue("battery", out batNode))
+                        {
+                            if (batNode != null)
+                                float.TryParse(batNode.ToString(), out battery);
+                        }
 
-            return false;
+                        bool isSupported = true;
+                        if (obj.TryGetPropertyValue("IsSupported", out var supNode) || obj.TryGetPropertyValue("isSupported", out supNode))
+                        {
+                            if (supNode != null)
+                                bool.TryParse(supNode.ToString(), out isSupported);
+                        }
+
+                        if (battery <= 0f || !isSupported)
+                            toRemove.Add(node);
+                        else
+                            Devices.Add(obj);
+                    }
+                }
+
+                foreach (var node in toRemove)
+                    jsonArray.Remove(node);
+            }
         }
 
-        public static bool IsEnable()
+        public static bool IsEnabled()
         {
             return XConfig.HideInvalidBattery.Value || IsHideEnable();
         }
 
-        public static bool IsHideEnable()
+        private static bool IsHideEnable()
         {
             return XConfig.HideBattery.Value;
         }

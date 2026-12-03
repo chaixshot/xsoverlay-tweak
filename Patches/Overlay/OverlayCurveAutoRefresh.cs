@@ -1,56 +1,74 @@
-﻿using HarmonyLib;
+using HarmonyLib;
+using System;
 using System.Collections;
-using XSOverlay;
+using System.Numerics;
+using System.Reflection;
+using XSOverlay.Overlays.Content;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
     internal class OverlayCurveAutoRefresh
     {
-        [HarmonyPatch(typeof(XSettingsManager), nameof(XSettingsManager.SetSetting))]
-        [HarmonyPostfix]
-        public static void SetSetting(string name, string value, string value1, bool sendAnalytics = true)
-        {
-            if (!IsEnable()) return;
+        private static readonly FieldInfo DesktopsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "desktops");
+        private static PropertyInfo overlayPropCache;
+        private static PropertyInfo OverlayProp(object obj) => overlayPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Overlay") : null);
 
-            switch (name)
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "InvalidateSettings")]
+        [HarmonyPostfix]
+        public static void RefreshDesktopOverlayCurvesOnSettingChange(object __instance, string name)
+        {
+            if (!IsEnabled())
+                return;
+
+            if (name == "OverlayCurveBias" || name == "CurvedOverlays")
             {
-                case "CurvedOverlays":
-                    Plugin.Instance.StartCoroutine(RefreshAll());
-                    break;
-                case "OverlayCurveBias":
-                    Plugin.Instance.StartCoroutine(RefreshAll());
-                    break;
+                TrackedPose headPose = XSOverlayHelper.Runtime.GetPose(TrackedRole.Head);
+                Vector3 headPos = headPose.Valid ? headPose.Transform.Translation : Vector3.Zero;
+
+                bool curved = XSOverlayHelper.Settings.CurvedOverlays;
+                float bias = XSOverlayHelper.Settings.OverlayCurveBias;
+
+                if (DesktopsField?.GetValue(__instance) is IDictionary desktops)
+                {
+                    foreach (DictionaryEntry entry in desktops)
+                    {
+                        object desktopWindow = entry.Value;
+                        if (desktopWindow != null)
+                        {
+                            if (OverlayProp(desktopWindow)?.GetValue(desktopWindow) is IOverlayPresentation overlay && overlay is IOverlayContent content)
+                            {
+                                RefreshOverlayCurve(overlay, content, headPos, curved, bias);
+                            }
+                        }
+                    }
+                }
+
+                Logger.Info($"Refreshed desktop overlay curves due to setting change '{name}' (bias: {bias}, curved: {curved})");
             }
         }
 
-        [HarmonyPatch(typeof(WindowComponentManager), "RecalcWindowScaling")]
-        [HarmonyPostfix]
-        public static void OverlayScaleChangedAfterChangingWindowProcess(ref Unity_Overlay ___ThisOverlay)
+        private static void RefreshOverlayCurve(IOverlayPresentation overlay, IOverlayContent content, Vector3 headPos, bool curved, float bias)
         {
-            if (!IsEnable()) return;
+            SurfacePlacement placement = content.Placement;
+            if (!placement.Visible) return;
 
-            WindowMovementManager.DetermineIfOverlayShouldBeCurved("none", ___ThisOverlay, true);
+            float newCurvature = 0f;
+            if (curved)
+            {
+                Vector3 winPos = placement.Transform.Translation;
+                float dist = Math.Max(0.0001f, Vector3.Distance(winPos, headPos));
+                newCurvature = Math.Clamp(placement.Width / (dist * 8f * Math.Max(0.001f, bias)), 0f, 1f);
+            }
+
+            placement = placement with { Curvature = newCurvature };
+            overlay.Place(placement);
         }
 
-        [HarmonyPatch(typeof(Raycaster), "Scale")]
-        [HarmonyPostfix]
-        public static void ListenOverlayScaling(Raycaster __instance)
-        {
-            if (!IsEnable()) return;
-
-            if (__instance?.HeldOverlay?.IsWindowInteractionLocked == false && __instance?.HeldOverlay?.IsBeingScaled == true)
-                WindowMovementManager.DetermineIfOverlayShouldBeCurved("none", __instance.HeldOverlay, true);
-        }
-
-        private static IEnumerator RefreshAll()
-        {
-            yield return null;
-
-            foreach (Unity_Overlay allOverlay in Overlay_Manager.Instance.AllSceneOverlays)
-                WindowMovementManager.DetermineIfOverlayShouldBeCurved("none", allOverlay, true);
-        }
-
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.OverlayCurveAutoRefresh.Value;
         }

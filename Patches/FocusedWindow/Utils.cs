@@ -1,16 +1,28 @@
-﻿using Cysharp.Threading.Tasks;
+﻿using HarmonyLib;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
-using WindowsInput.Native;
-using XSOverlay;
+using System.Threading.Tasks;
+using XSOverlay.Keyboard.Input;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
 {
     internal static class Utils
     {
-        #region Native Win32 API Imports
+        private static readonly Type WindowsInputType = AccessTools.TypeByName("XSOverlay.Platform.Windows.WindowsInput");
 
+        private static readonly Type KeyActionType = AccessTools.TypeByName("XSOverlay.Keyboard.Input.KeyAction");
+
+        private static readonly object KeyActionRawDown = KeyActionType != null ? Enum.Parse(KeyActionType, "RawDown") : null;
+
+        private static readonly object KeyActionUp = KeyActionType != null ? Enum.Parse(KeyActionType, "Up") : null;
+
+        private static readonly MethodInfo PressKeyMethod = WindowsInputType != null ? AccessTools.Method(WindowsInputType, "PressKey", [typeof(int)]) : null;
+        private static readonly MethodInfo KeyMethod = WindowsInputType != null && KeyActionType != null ? AccessTools.Method(WindowsInputType, "Key", [KeyActionType, typeof(int), typeof(int), typeof(char), typeof(uint)]) : null;
+
+        #region Native Win32 API Imports
         [DllImport("user32.dll", SetLastError = true)]
         internal static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr hmodWinEventProc, WinEventDelegate lpfnWinEventProc, uint idProcess, uint idThread, uint dwFlags);
 
@@ -76,7 +88,10 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         internal static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
 
         [StructLayout(LayoutKind.Sequential)]
-        internal struct RECT { public int Left, Top, Right, Bottom; }
+        internal struct RECT
+        {
+            public int Left, Top, Right, Bottom;
+        }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
         internal struct MONITORINFO
@@ -86,6 +101,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             public RECT rcWork;
             public uint dwFlags;
         }
+
         #endregion
 
         #region Constants and Delegates
@@ -109,32 +125,193 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         internal const int SC_TASKLIST = 0xF130;
 
         internal const int DWMWA_CLOAKED = 14;
+
         #endregion
+
+        private static object CreateWindowsInput()
+        {
+            if (WindowsInputType == null)
+                return null;
+
+            return Activator.CreateInstance(WindowsInputType);
+        }
+
+        private static bool TryPressKey(VirtualKeyCode key)
+        {
+            object instance = CreateWindowsInput();
+            if (instance == null || PressKeyMethod == null)
+                return false;
+
+            PressKeyMethod.Invoke(instance, [(int)key]);
+            return true;
+        }
+
+        private static bool SetKeyState(object inputInstance, VirtualKeyCode key, bool down)
+        {
+            object action = down ? KeyActionRawDown : KeyActionUp;
+            if (action == null || KeyMethod == null)
+                return false;
+
+            KeyMethod.Invoke(inputInstance, [action, (int)key, 0, '\0', 0U]);
+            return true;
+        }
+
+        private static bool TrySendChord(IReadOnlyList<VirtualKeyCode> keys)
+        {
+            if (keys.Count == 0)
+                return false;
+
+            object instance = CreateWindowsInput();
+            if (instance == null)
+                return false;
+
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (!SetKeyState(instance, keys[i], true))
+                {
+                    for (int j = i - 1; j >= 0; j--)
+                        SetKeyState(instance, keys[j], false);
+                    return false;
+                }
+            }
+
+            for (int i = keys.Count - 1; i >= 0; i--)
+                SetKeyState(instance, keys[i], false);
+
+            return true;
+        }
+
+        internal static bool IsHoveringCapture()
+        {
+            return false;
+        }
+
+        internal static bool IsInactiveContext(bool isEditModeEnabled)
+        {
+            return IsHoveringCapture() || isEditModeEnabled;
+        }
+
+        /// <summary>
+        /// Checks if the currently executing application/mod has Administrator privileges.
+        /// </summary>
+        internal static bool IsXSOverlayElevated()
+        {
+            IntPtr myHwnd = Process.GetCurrentProcess().MainWindowHandle;
+
+            if (myHwnd != IntPtr.Zero)
+                return IsWindowElevated(myHwnd);
+
+            return false;
+        }
+
+        internal static bool IsWindowElevated(IntPtr hWnd)
+        {
+            if (hWnd == IntPtr.Zero) return false;
+
+            // Allocate memory for the Process ID because of the specific P/Invoke signature provided
+            IntPtr pidPtr = Marshal.AllocHGlobal(sizeof(uint));
+            IntPtr hProcess = IntPtr.Zero;
+            IntPtr hToken = IntPtr.Zero;
+            IntPtr pElevationType = IntPtr.Zero;
+
+            try
+            {
+                // Get the Process ID from the Window Handle
+                GetWindowThreadProcessId(hWnd, pidPtr);
+                uint processId = (uint)Marshal.ReadInt32(pidPtr);
+                if (processId == 0) return false;
+
+                // Open the process with limited query rights
+                hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
+                if (hProcess == IntPtr.Zero) return false;
+
+                // Open the process's access token
+                if (!OpenProcessToken(hProcess, TOKEN_QUERY, out hToken)) return true;
+
+                // Query the TokenElevationType
+                pElevationType = Marshal.AllocHGlobal(sizeof(int));
+                if (GetTokenInformation(hToken, TokenElevationType, pElevationType, sizeof(int), out uint returnLength))
+                {
+                    int elevationType = Marshal.ReadInt32(pElevationType);
+
+                    // TokenElevationTypeFull (2) means the process is running elevated (as Admin)
+                    return elevationType == TokenElevationTypeFull;
+                }
+            }
+            catch (Exception ex)
+            {
+                xsoverlay_tweak.Utils.Logger.Error($"Error checking window elevation: {ex.Message}");
+            }
+            finally
+            {
+                // Clean up all allocated unmanaged memory and handles
+                if (pidPtr != IntPtr.Zero) Marshal.FreeHGlobal(pidPtr);
+                if (pElevationType != IntPtr.Zero) Marshal.FreeHGlobal(pElevationType);
+                if (hToken != IntPtr.Zero) CloseHandle(hToken);
+                if (hProcess != IntPtr.Zero) CloseHandle(hProcess);
+            }
+
+            return false;
+        }
+
+        internal static bool IsWindowFullscreen(IntPtr hWnd)
+        {
+            // Failsafe checks: Ensure we aren't checking a null handle, the desktop itself, or the Windows shell
+            if (hWnd == IntPtr.Zero || hWnd == GetDesktopWindow() || hWnd == GetShellWindow())
+                return false;
+
+            // Get the screen rectangle of the window
+            if (!GetWindowRect(hWnd, out RECT windowRect))
+                return false;
+
+            // Find which monitor this window is currently occupying
+            IntPtr hMonitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+            if (hMonitor == IntPtr.Zero)
+                return false;
+
+            // Get the bounds of that specific monitor
+            MONITORINFO monitorInfo = new();
+            monitorInfo.cbSize = Marshal.SizeOf(monitorInfo);
+
+            if (GetMonitorInfo(hMonitor, ref monitorInfo))
+                return (windowRect.Left <= monitorInfo.rcMonitor.Left &&
+                        windowRect.Top <= monitorInfo.rcMonitor.Top &&
+                        windowRect.Right >= monitorInfo.rcMonitor.Right &&
+                        windowRect.Bottom >= monitorInfo.rcMonitor.Bottom);
+
+            return false;
+        }
+
+        internal static void SendEscapeKey()
+        {
+            try
+            {
+                TryPressKey(VirtualKeyCode.ESCAPE);
+            }
+            catch (Exception ex)
+            {
+                xsoverlay_tweak.Utils.Logger.Error($"Error sending Escape key via WindowsInput: {ex.Message}");
+            }
+        }
 
         /// <summary>
         /// Safely forces background context execution and flashes Windows Task View.
         /// </summary>
-        internal static async UniTask ShowWindowsTaskView()
+        internal static async Task ShowWindowsTaskView()
         {
             IntPtr taskbarHandle = FindWindow("Shell_TrayWnd", null);
 
-            await UniTask.Delay(100); // Wait for window process focus changed
+            await Task.Delay(100); // Wait for window process focus change
 
             if (taskbarHandle != IntPtr.Zero) // Focus Taskbar & Press Win + Tab
             {
-                bool success = SetForegroundWindow(taskbarHandle); // If this fails (returns false), we are non-elevated and an Admin window is focused.
+                bool success = SetForegroundWindow(taskbarHandle);
                 if (success)
                 {
-                    await UniTask.Delay(100); // Wait for Windows to update focus state
+                    await Task.Delay(100); // Wait for Windows to update focus state
 
-                    try
-                    {
-                        InputManager.sim.Keyboard.ModifiedKeyStroke(VirtualKeyCode.LWIN, VirtualKeyCode.TAB);
-                    }
-                    catch (Exception)
-                    {
+                    if (!TrySendWinTabChord())
                         ShellTaskView();
-                    }
                 }
                 else
                     ShellTaskView();
@@ -142,15 +319,27 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             else
                 ShellTaskView();
 
-            await UniTask.Delay(50); // Wait for focus changed
+            await Task.Delay(50); // Wait for focus change
         }
 
-        public static async void ShellTaskView()
+        private static bool TrySendWinTabChord()
         {
-            Process.Start(new ProcessStartInfo
+            try
+            {
+                return TrySendChord([VirtualKeyCode.LWIN, VirtualKeyCode.TAB]);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static void ShellTaskView()
+        {
+            using Process proc = Process.Start(new ProcessStartInfo
             {
                 FileName = "shell:::{3080F90E-D7AD-11D9-BD98-0000947B0257}",
-                UseShellExecute = true // Required for shell system shortcuts
+                UseShellExecute = true
             });
         }
 
@@ -158,7 +347,9 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         {
             IntPtr progmanHandle = FindWindow("Progman", null);
             if (progmanHandle != IntPtr.Zero)
-                SendMessage(progmanHandle, WM_SYSCOMMAND, (IntPtr)SC_TASKLIST, IntPtr.Zero); // SendMessage ignores UIPI blocks completely
+            {
+                SendMessage(progmanHandle, WM_SYSCOMMAND, (IntPtr)SC_TASKLIST, IntPtr.Zero);
+            }
         }
 
         public static bool IsStartMenuOpen()
@@ -169,7 +360,6 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                 return false;
 
             int hResult = DwmGetWindowAttribute(startHwnd, DWMWA_CLOAKED, out int isCloaked, sizeof(int));
-
             if (hResult != 0)
                 return false;
 
@@ -192,7 +382,6 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                 return false;
 
             int hResult = DwmGetWindowAttribute(taskViewHwnd, DWMWA_CLOAKED, out int isCloaked, sizeof(int));
-
             if (hResult != 0)
                 return false;
 

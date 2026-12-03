@@ -1,25 +1,43 @@
-﻿using HarmonyLib;
-using xsoverlay_tweak.Utils;
+using HarmonyLib;
+using System;
+using System.Reflection;
+using XSOverlay.Overlays.Content;
+using XSOverlay.Overlays.Interaction;
+using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Haptic
 {
     internal class OverlaySwapHaptic
     {
-        [HarmonyPatch(typeof(UpdateDateTime)), HarmonyPatch("Awake")]
-        [HarmonyPostfix]
-        public static void InitializeEvents()
-        {
-            EventBridge.OnSwitchHoveringOverlay += (raycaster, overlay, previousOVerlay) =>
-            {
-                if (!IsEnable()) return;
+        private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
 
-                if (raycaster.HeldOverlay == null && overlay != null)
-                    AdvancedHaptics.Rumble(raycaster.HapticDeviceName == Raycaster.HapticDevice.Left, 0.001f, 320f, XConfig.OverlaySwapHaptic.Value / 100f);
-            };
+        [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
+        [HarmonyPrefix]
+        public static void PlayHapticOnOverlaySwap(ControllerPointer __instance, IOverlayContent target)
+        {
+            if (!IsEnabled())
+                return;
+
+            IOverlayContent previousHover = __instance.Hovered;
+            if (previousHover != target)
+            {
+                bool isHeld = (HeldField?.GetValue(__instance) as bool?) ?? (__instance.InteractionTarget != null);
+
+                if (!isHeld)
+                {
+                    float strength = Math.Clamp(XConfig.OverlaySwapHaptic.Value / 100f, 0f, 1f) * XSOverlayHelper.Settings.HapticsStrength;
+
+                    if (__instance.ClickHapticDevice != null && __instance.ClickHapticDevice.Value > 0)
+                        HapticFeedback.PulseDevice(XSOverlayHelper.Runtime, __instance.ClickHapticDevice.Value, 5000, strength);
+                    else
+                        HapticFeedback.Pulse(XSOverlayHelper.Runtime, __instance.Hand, 5000, strength);
+                }
+            }
         }
 
-        private static bool IsEnable()
+        private static bool IsEnabled()
         {
             return XConfig.OverlaySwapHaptic.Value != 0;
         }
