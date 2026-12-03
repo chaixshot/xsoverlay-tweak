@@ -1,0 +1,135 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "0Harmony/3.0.0.0": {
+        "dependencies": {
+          "MonoMod.Core": "1.4.0-prerelease.3"
+        },
+        "runtime": {
+          "0Harmony.dll": {}
+        }
+      },
+      "Mono.Cecil/0.11.6": {
+        "runtime": {
+          "lib/netstandard2.0/Mono.Cecil.Mdb.dll": {
+            "assemblyVersion": "0.11.6.0",
+            "fileVersion": "0.11.6.0",
+            "localPath": "Mono.Cecil.Mdb.dll"
+          },
+          "lib/netstandard2.0/Mono.Cecil.Pdb.dll": {
+            "assemblyVersion": "0.11.6.0",
+            "fileVersion": "0.11.6.0",
+            "localPath": "Mono.Cecil.Pdb.dll"
+          },
+          "lib/netstandard2.0/Mono.Cecil.Rocks.dll": {
+            "assemblyVersion": "0.11.6.0",
+            "fileVersion": "0.11.6.0",
+            "localPath": "Mono.Cecil.Rocks.dll"
+          },
+          "lib/netstandard2.0/Mono.Cecil.dll": {
+            "assemblyVersion": "0.11.6.0",
+            "fileVersion": "0.11.6.0",
+            "localPath": "Mono.Cecil.dll"
+          }
+        }
+      },
+      "MonoMod.Backports/1.1.2": {
+        "dependencies": {
+          "MonoMod.ILHelpers": "1.1.0"
+        },
+        "runtime": {
+          "lib/net8.0/MonoMod.Backports.dll": {
+            "assemblyVersion": "1.1.2.0",
+            "fileVersion": "1.1.2.0",
+            "localPath": "MonoMod.Backports.dll"
+          }
+        }
+      },
+      "MonoMod.Core/1.4.0-prerelease.3": {
+        "dependencies": {
+          "Mono.Cecil": "0.11.6",
+          "MonoMod.Backports": "1.1.2",
+          "MonoMod.ILHelpers": "1.1.0",
+          "MonoMod.Utils": "25.1.0-prerelease.3"
+        },
+        "runtime": {
+          "lib/net10.0/MonoMod.Core.dll": {
+            "assemblyVersion": "1.4.0.0",
+            "fileVersion": "1.4.0.0",
+            "localPath": "MonoMod.Core.dll"
+          }
+        }
+      },
+      "MonoMod.ILHelpers/1.1.0": {
+        "runtime": {
+          "lib/net8.0/MonoMod.ILHelpers.dll": {
+            "assemblyVersion": "1.1.0.0",
+            "fileVersion": "1.1.0.0",
+            "localPath": "MonoMod.ILHelpers.dll"
+          }
+        }
+      },
+      "MonoMod.Utils/25.1.0-prerelease.3": {
+        "dependencies": {
+          "Mono.Cecil": "0.11.6",
+          "MonoMod.Backports": "1.1.2",
+          "MonoMod.ILHelpers": "1.1.0"
+        },
+        "runtime": {
+          "lib/net10.0/MonoMod.Utils.dll": {
+            "assemblyVersion": "25.1.0.0",
+            "fileVersion": "25.1.0.0",
+            "localPath": "MonoMod.Utils.dll"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "0Harmony/3.0.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Mono.Cecil/0.11.6": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-f33RkDtZO8VlGXCtmQIviOtxgnUdym9xx/b1p9h91CRGOsJFxCFOFK1FDbVt1OCf1aWwYejUFa2MOQyFWTFjbA==",
+      "path": "mono.cecil/0.11.6",
+      "hashPath": "mono.cecil.0.11.6.nupkg.sha512"
+    },
+    "MonoMod.Backports/1.1.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-baYlNy8n8kmaNhNvqmZ/dIPOeO1r9//dG1i2WbunMWtWZ2EKtIgmXaS+ZzphzTsikkGnoD4Jwr5g0TVdpDjgpw==",
+      "path": "monomod.backports/1.1.2",
+      "hashPath": "monomod.backports.1.1.2.nupkg.sha512"
+    },
+    "MonoMod.Core/1.4.0-prerelease.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-vkNdBJE22jytY+b3HO5MvmaFM+mbCOCdRSRNhDTbMmENZ/yb2C2SvkT/8CMdeDoHbn5uy1dhaoWIlk4nbtP+RA==",
+      "path": "monomod.core/1.4.0-prerelease.3",
+      "hashPath": "monomod.core.1.4.0-prerelease.3.nupkg.sha512"
+    },
+    "MonoMod.ILHelpers/1.1.0": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-L2FWjhTrv7tcIxshfZ+M3OcaNr4cNw0IwiVZEgwqRnZ5QAN3+RrNJ8ZwCzwXUWyPDqooJxMcjjg8PsSYUiNBjQ==",
+      "path": "monomod.ilhelpers/1.1.0",
+      "hashPath": "monomod.ilhelpers.1.1.0.nupkg.sha512"
+    },
+    "MonoMod.Utils/25.1.0-prerelease.3": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-Lco0KrcqziDkP6oquZfg7tJZQrAFqfGfb9RTbPNG9SbCu3LHg7ioulbtEIihaiKTcxP3BKK67VCLzJxmz+Pf9g==",
+      "path": "monomod.utils/25.1.0-prerelease.3",
+      "hashPath": "monomod.utils.25.1.0-prerelease.3.nupkg.sha512"
+    }
+  }
+}

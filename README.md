@@ -148,5 +148,5 @@ Go to ``[Steam]/steamapps/common/[XSOverlay]`` and remove ``BepInEx``, ``doorsto
 - [Xsoverlay Keyboard OSC](https://github.com/nyakowint/xsoverlay-keyboard-osc): Make XSOverlay a usable chatbox input for VRChat through OSC.
 
 ## Credits
-- **[XSOverlay](https://store.steampowered.com/app/1173510/XSOverlay/):** The original application by XiS.
-- **[BepInEx](https://github.com/bepinex/bepinex):** For the plugin framework.
+- **[XSOverlay](https://store.steampowered.com/app/1173510/XSOverlay/):** The original application by Xiexe.
+- **[Harmony](https://github.com/pardeike/harmony):** A library for patching, replacing and decorating .NET and Mono methods during runtime.
