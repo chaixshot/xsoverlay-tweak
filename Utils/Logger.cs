@@ -67,13 +67,13 @@ namespace xsoverlay_tweak.Utils
             return $"{prefix} {msg}";
         }
 
-
         private static void Write(string level, string message, ConsoleColor color)
         {
             string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
             string timestampPart = $"[{timestamp}]";
+            string pluginPart = $"[{MyPluginInfo.PLUGIN_NAME}]";
             string levelPart = $"[{level}]";
-            string fileLine = $"{timestampPart} {levelPart} {message}";
+            string fileLine = $"{timestampPart} {pluginPart} {levelPart} {message}";
 
             lock (lockState)
             {
@@ -93,6 +93,10 @@ namespace xsoverlay_tweak.Utils
                     // Timestamp in DarkGray
                     Console.ForegroundColor = ConsoleColor.DarkGray;
                     Console.Write(timestampPart + " ");
+
+                    // Plugin Name in DarkCyan
+                    Console.ForegroundColor = ConsoleColor.DarkCyan;
+                    Console.Write(pluginPart + " ");
 
                     // Level in log-level color
                     Console.ForegroundColor = color;
@@ -144,6 +148,12 @@ namespace xsoverlay_tweak.Utils
             if (!OperatingSystem.IsWindows())
             {
                 consoleAvailable = true;
+
+                Console.CancelKeyPress += (sender, e) =>
+                {
+                    e.Cancel = true;
+                    RequestGracefulShutdown();
+                };
                 return;
             }
 
@@ -185,10 +195,37 @@ namespace xsoverlay_tweak.Utils
                 }
 
                 consoleAvailable = true;
+
+                Console.CancelKeyPress += (sender, e) =>
+                {
+                    e.Cancel = true;
+                    RequestGracefulShutdown();
+                };
             }
             catch
             {
                 consoleAvailable = false;
+            }
+        }
+
+        private static void RequestGracefulShutdown()
+        {
+            Info("Ctrl+C pressed. Requesting graceful shutdown...");
+            try
+            {
+                IntPtr hwnd = GetConsoleWindow();
+                if (hwnd != IntPtr.Zero && OperatingSystem.IsWindows())
+                {
+                    PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                }
+                else
+                {
+                    System.Diagnostics.Process.GetCurrentProcess().CloseMainWindow();
+                }
+            }
+            catch
+            {
+                Environment.Exit(0);
             }
         }
 
@@ -213,6 +250,11 @@ namespace xsoverlay_tweak.Utils
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool SetConsoleTitle(string lpConsoleTitle);
+
+        private const uint WM_CLOSE = 0x0010;
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool SetConsoleOutputCP(uint wCodePageID);
