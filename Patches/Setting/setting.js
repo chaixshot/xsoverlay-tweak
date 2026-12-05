@@ -3,8 +3,8 @@ window.XSOverlayTweak_Setting = true;
 
 try {
 
-const Ui = await import(new URL('../Shared/js/uiComponents.js', window.location.href).href);
-const Api = await import(new URL('../../../Shared/js/api.js', window.location.href).href);
+const Ui = window.Ui;
+const Api = window.Api;
 
 // --- Configuration ---
 const CONFIG = {
