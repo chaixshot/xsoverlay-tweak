@@ -231,6 +231,9 @@ namespace xsoverlay_tweak.Patches.Overlay
                             window.context.languageMap['Angle'] = 'Angle';
                             window.context.languageMap['Stop Threshold'] = 'Stop Threshold';
                             window.context.languageMap['Smooth Speed'] = 'Smooth Speed';
+                            window.context.languageMap['Smooth'] = 'Smooth';
+                            window.context.languageMap['Lock Roll'] = 'Lock Roll';
+                            window.context.languageMap['Lock Hover'] = 'Lock Hover';
                         }
 
                         if (sliderGrid) sliderGrid.style.flex = 'none';
@@ -241,7 +244,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                                 window.Ui.CreateIconToggleTile(modifierStrip, {
                                     id: 'tweakSmoothTile',
                                     setting: 'Smooth',
-                                    label: 'Smooth',
+                                    translationKey: 'Smooth',
                                     icon: { className: 'bi-water' },
                                     pressed: true,
                                     onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('Smooth', next); }
@@ -252,7 +255,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                                 window.Ui.CreateIconToggleTile(modifierStrip, {
                                     id: 'tweakLockRollTile',
                                     setting: 'LockRoll',
-                                    label: 'Lock Roll',
+                                    translationKey: 'Lock Roll',
                                     icon: { className: 'bi-compass-fill' },
                                     pressed: true,
                                     onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockRoll', next); }
@@ -262,7 +265,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                             window.Ui.CreateIconToggleTile(modifierStrip, {
                                 id: 'tweakLockHoverTile',
                                 setting: 'LockHover',
-                                label: 'Lock Hover',
+                                translationKey: 'Lock Hover',
                                 icon: { className: 'bi-hand-index-thumb-fill' },
                                 pressed: true,
                                 onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockHover', next); }
