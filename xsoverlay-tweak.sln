@@ -1,5 +1,4 @@
-﻿
-Microsoft Visual Studio Solution File, Format Version 12.00
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.6.11806.211 stable
 MinimumVisualStudioVersion = 10.0.40219.1
@@ -9,12 +8,15 @@ Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
 		Release|Any CPU = Release|Any CPU
+		github-release|Any CPU = github-release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.github-release|Any CPU.ActiveCfg = github-release|Any CPU
+		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.github-release|Any CPU.Build.0 = github-release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

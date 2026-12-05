@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <Configurations>Debug;Release;github-release</Configurations>
     <AssemblyName>xsoverlay_tweak</AssemblyName>
     <Product>XSOverlay Tweak</Product>
     <Version>2.0.0</Version>
@@ -12,6 +13,22 @@
     <RootNamespace>xsoverlay_tweak</RootNamespace>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+
+    <!-- Auto-detect XSOverlay install path -->
+    <XSOverlayInstallDir Condition="'$(XSOverlayInstallDir)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 1173510', 'InstallLocation', null, RegistryView.Registry64, RegistryView.Registry32))</XSOverlayInstallDir>
+    <XSOverlayInstallDir Condition="('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 1173510', 'InstallLocation', null, RegistryView.Registry64, RegistryView.Registry32))</XSOverlayInstallDir>
+    <XSOverlayInstallDir Condition="(('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))) And Exists('D:\Steam\steamapps\common\XSOverlay_Beta')">D:\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
+    <XSOverlayInstallDir Condition="(('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))) And Exists('C:\Program Files (x86)\Steam\steamapps\common\XSOverlay_Beta')">C:\Program Files (x86)\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
+    <XSOverlayInstallDir Condition="(('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))) And Exists('C:\Steam\steamapps\common\XSOverlay_Beta')">C:\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
+    <XSOverlayInstallDir Condition="(('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))) And Exists('E:\Steam\steamapps\common\XSOverlay_Beta')">E:\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
+    <XSOverlayInstallDir Condition="'$(XSOverlayInstallDir)' == ''">D:\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
+
+    <XSOverlayAppCore>$(XSOverlayInstallDir)\Modules\ApplicationCore</XSOverlayAppCore>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'github-release'">
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,67 +36,67 @@
       <HintPath>Patcher\Harmony-Fat.3.0.0.0-rc.8\net10.0\0Harmony.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.API">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.API.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.API.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Audio">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Audio.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Audio.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Browser">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Browser.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Browser.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Browser.Cef">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Browser.Cef.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Browser.Cef.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Capture">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Capture.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Capture.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Core">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Core.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Core.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Graphics">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Graphics.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Graphics.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Integrations">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Integrations.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Integrations.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Keyboard">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Keyboard.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Keyboard.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Media">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Media.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Media.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Notifications">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Notifications.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Notifications.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Overlays">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Overlays.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Overlays.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Platform">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Platform.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Platform.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Platform.Windows">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Platform.Windows.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Platform.Windows.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Settings">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Settings.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Settings.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Speech">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Speech.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Speech.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.Telemetry">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.Telemetry.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.Telemetry.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.XR">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.XR.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.XR.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.XR.OpenVR">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.XR.OpenVR.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.XR.OpenVR.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.XR.OpenVR.Interop">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\XSOverlay.XR.OpenVR.Interop.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.XR.OpenVR.Interop.dll</HintPath>
     </Reference>
     <Reference Include="Newtonsoft.Json">
-      <HintPath>D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\Newtonsoft.Json.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\Newtonsoft.Json.dll</HintPath>
     </Reference>
   </ItemGroup>
 
@@ -88,7 +105,29 @@
   </Target>
 
   <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <Exec Command="xcopy /y &quot;$(TargetDir)0Harmony.dll&quot; &quot;D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\mods&quot;&#xD;&#xA;xcopy /y &quot;$(TargetDir)xsoverlay_tweak.dll&quot; &quot;D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\mods&quot;&#xD;&#xA;xcopy /y &quot;$(TargetDir)xsoverlay_tweak.pdb&quot; &quot;D:\Steam\steamapps\common\XSOverlay_Beta\Modules\ApplicationCore\mods&quot;" />
+    <MakeDir Directories="$(XSOverlayAppCore)\mods" />
+    <Copy SourceFiles="$(TargetDir)0Harmony.dll" DestinationFolder="$(XSOverlayAppCore)\mods" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)0Harmony.dll')" />
+    <Copy SourceFiles="$(TargetDir)xsoverlay_tweak.dll" DestinationFolder="$(XSOverlayAppCore)\mods" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)xsoverlay_tweak.pdb" DestinationFolder="$(XSOverlayAppCore)\mods" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)xsoverlay_tweak.pdb')" />
+  </Target>
+
+  <Target Name="DeployToGithubRelease" AfterTargets="PostBuildEvent" Condition="'$(Configuration)' == 'github-release'">
+    <PropertyGroup>
+      <GithubReleaseZipDir>$(ProjectDir)bin\Release\github-release</GithubReleaseZipDir>
+      <TempPatcherDir>$(ProjectDir)obj\TempPatcher\</TempPatcherDir>
+      <TargetAppDll>$(GithubReleaseZipDir)\XSOverlay.App.dll</TargetAppDll>
+    </PropertyGroup>
+    <MakeDir Directories="$(GithubReleaseZipDir)\mods;$(TempPatcherDir)" />
+    <Copy SourceFiles="$(TargetDir)0Harmony.dll" DestinationFolder="$(GithubReleaseZipDir)\mods" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)0Harmony.dll')" />
+    <Copy SourceFiles="$(TargetDir)xsoverlay_tweak.dll" DestinationFolder="$(GithubReleaseZipDir)\mods" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(ProjectDir)Patcher\auto-patch.bat" DestinationFolder="$(GithubReleaseZipDir)" SkipUnchangedFiles="true" Condition="Exists('$(ProjectDir)Patcher\auto-patch.bat')" />
+    <Copy SourceFiles="$(ProjectDir)Patcher\auto-patch.ps1" DestinationFolder="$(GithubReleaseZipDir)" SkipUnchangedFiles="true" Condition="Exists('$(ProjectDir)Patcher\auto-patch.ps1')" />
+    <WriteLinesToFile File="$(TempPatcherDir)XSOverlayPatcher.csproj" Lines="&lt;Project Sdk=&quot;Microsoft.NET.Sdk&quot;&gt;&lt;PropertyGroup&gt;&lt;OutputType&gt;Exe&lt;/OutputType&gt;&lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;&lt;ImplicitUsings&gt;disable&lt;/ImplicitUsings&gt;&lt;Nullable&gt;enable&lt;/Nullable&gt;&lt;/PropertyGroup&gt;&lt;/Project&gt;" Overwrite="true" Condition="Exists('$(ProjectDir)Patcher\patcher.cs')" />
+    <Copy SourceFiles="$(ProjectDir)Patcher\patcher.cs" DestinationFiles="$(TempPatcherDir)Program.cs" Condition="Exists('$(ProjectDir)Patcher\patcher.cs')" />
+    <Exec Command="dotnet publish &quot;$(TempPatcherDir)XSOverlayPatcher.csproj&quot; -c Release -o &quot;$(GithubReleaseZipDir)&quot; --self-contained false" Condition="Exists('$(TempPatcherDir)XSOverlayPatcher.csproj')" />
+    <Move SourceFiles="$(GithubReleaseZipDir)\XSOverlayPatcher.dll" DestinationFiles="$(TargetAppDll)" Condition="Exists('$(GithubReleaseZipDir)\XSOverlayPatcher.dll')" />
+    <Delete Files="$(GithubReleaseZipDir)\XSOverlayPatcher.exe;$(GithubReleaseZipDir)\XSOverlayPatcher.pdb;$(GithubReleaseZipDir)\XSOverlayPatcher.deps.json;$(GithubReleaseZipDir)\XSOverlayPatcher.runtimeconfig.json" />
+    <RemoveDir Directories="$(TempPatcherDir)" />
   </Target>
 
   <ItemGroup>
