@@ -144,6 +144,13 @@ namespace xsoverlay_tweak.Utils
             if (!OperatingSystem.IsWindows())
             {
                 consoleAvailable = true;
+
+                Console.CancelKeyPress += (sender, e) =>
+                {
+                    e.Cancel = true;
+                    Info("Ctrl+C pressed. Shutting down gracefully...");
+                    Environment.Exit(0);
+                };
                 return;
             }
 
@@ -185,6 +192,13 @@ namespace xsoverlay_tweak.Utils
                 }
 
                 consoleAvailable = true;
+
+                Console.CancelKeyPress += (sender, e) =>
+                {
+                    e.Cancel = true;
+                    Info("Ctrl+C pressed. Shutting down gracefully...");
+                    Environment.Exit(0);
+                };
             }
             catch
             {
