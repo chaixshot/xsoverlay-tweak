@@ -9,112 +9,79 @@
 
 ## Features
 
-### 🚀 Refresh Rate
-- **Refresh Rate**: The target frame rate for XSOverlay rendering. Higher FPS reduce latency but increase CPU usage.
-- **Only Hover Overlay**: Apply the custom Refresh Rate only when a Pointer is hovering over an Overlay.
-- **Only In Layout Mode**: Apply the custom Refresh Rate only when Layout Mode is active.
-
 ### 🖱️ Cursor
-- **Always Hide**: Forcefully hides the system Windows Cursor in Desktop and Window Capture Overlay.
-- **Cursor Moving Interaction**: Fix where Windows cursor movement events fail to interact with elements. For example, hovering the cursor over the Windows taskbar displays a thumbnail preview, or dragging to move the system tray icon.
-- **Cursor Single Click**: Fix where Windows cursor movement events fail to interact with elements. For example, hovering the cursor over the Windows taskbar displays a thumbnail preview, or dragging to move the system tray icon.
-- **Double Click Confirm**: Ensures that a Double Click is reliable and precise, using Double Click Delay from XSOverlay settings and Windows Double-click speed setting.
-- **Handle Scrolling**: Support horizontal scrolling and control scroll speed with the thumbstick axis value.
-- **Windows Cursor Pointer**: Hides the Capture Overlay Cursor and uses the Windows Cursor image as the Pointer to mimic the SteamVR Dashboard.
-  - **Animated**: always updates the cursor texture, which might impact performance.
-- **Pull Trigger Click Threshold**: The Trigger pull threshold required to trigger a Left Click.
-  - Uses the Trigger Value from SteamVR Input.
+- **Cursor Moving Interaction**: Fix where Windows cursor movement events fail to interact with elements (e.g. taskbar previews or tray icons).
+- **Double Click Confirm**: Ensures reliable and precise double-clicking using XSOverlay double-click delay and Windows speed settings.
+- **Handle Scrolling**: Support horizontal scrolling.
+- **Pull Trigger Click Threshold**: Trigger pull threshold required to trigger a Left Click using SteamVR Input.
 
 ### 👈 Pointer
-- **Active WebViews**: Applies the inactive Pointer features to WebView Overlay such as Settings, Wrist, and others.
-- **Emulate Mouse Click Animation**: Enables the Pointer click visual animation for Input Method > Emulate Mouse.
 - **Inactive Highlight**: Highlights the inactive hand's Pointer in red for easier identification.
-- **Inactive Opacity**: Sets the opacity level for the inactive hand's Pointer.
-- **Double Click Delay**: Applies the Double Click Delay from XSOverlay settings to the physical Pointer itself, not just the cursor.
-- **Scale Multiplier**: Multiplier for the Pointer scale relative to the global XSOverlay setting.
-- **Stop Pointer Smooth**: Disables pointer smoothing for specific overlay types.
-- **Pull Trigger Pointer Lock/Smooth**: Locks/Smooths the Pointer while the Trigger is held for easier double clicking.
-  - Uses the Trigger Value from SteamVR Input and Double Click Delay from XSOverlay settings.
-- **Two Handed Mode**: Allow both hands to become active hands at the same time to perform a Click simultaneously for two-hand interaction.
+- **Inactive Opacity**: Sets opacity level for the inactive hand's Pointer.
+- **Scale Multiplier**: Multiplier for the Pointer scale relative to global XSOverlay settings.
+- **Pull Trigger Pointer Lock/Smooth**: Locks/Smooths Pointer while the Trigger is held for easier double-clicking.
+- **Two Handed Mode**: Allows both hands to become active at the same time to perform clicks simultaneously.
 
 ### 🖐️ Wrist
+- **Dashboard Wrist**: Allows the Wrist Overlay to be displayed over the SteamVR Dashboard.
 - **fpsVR Socket**: Attaches the fpsVR overlay to a specific socket position of XSOverlay.
 - **Hide Battery**: Hide the Wrist Overlay battery information widget.
-- **Hide Invalid Battery**: Hide the invalid battery device from Wrist Overlay.
+- **Hide Invalid Battery**: Hide invalid battery devices from Wrist Overlay.
 - **Wrist Clip Distance**: Wrist Overlay auto hide based on head distance.
-- **Wrist Over Position**: Increases the allowed positioning radius of the Wrist Overlay.
-- **Wrist State Restore**: Restore the last Wrist Overlay state at launch.
+- **Wrist Over Position**: Increases allowed positioning radius of the Wrist Overlay.
+- **Wrist State Restore**: Restore last Wrist Overlay state at launch.
 
 ### ⌨️ Keyboard
 - **Ctrl Key Sticky**: Added double-tap to the Ctrl key for sticky toggle.
-- **Keyboard Holding Indicator**: Do Keyboard key-pressed animation while the key is being held or sticky.
-- **Layout Keyboard State**: Layout will save the current keyboard state to the selected profile.
-- **Anti Stutter Spam**: Fix keyboard WebView stutter while typing made the key press stuck and spamming.
+- **Keyboard Holding Indicator**: Key-pressed animation while a key is held or sticky.
+- **Layout Keyboard State**: Saves current keyboard state to the selected profile.
+- **Anti Stutter Spam**: Fix keyboard WebView typing stutter causing stuck and spamming key presses.
 
 ### 🖱️ Mouse
-- **Mouse Button Swap**: Detect the Windows setting 'Switch primary and secondary buttons' to auto-swap controller binding.
+- **Mouse Button Swap**: Detects Windows 'Switch primary and secondary buttons' setting to auto-swap controller bindings.
 - **Mouse Navigation**: Custom keybindings for Mouse Forward/Back navigation.
-  - Press 'Bindings' tab in XSOverlay settings to open   SteamVR bindings menu.   Edit the Current Binding, add and assign the button click mode   for 'MouseBack' and 'Forward'.
-  - **Mouse 4/Mouse**: target at the hovering window.
-  - **Alt + Left/Right**: target at the focused window.
-- **Physical Mouse Detector**: Relinquishes Pointer control when physical mouse movement is detected. Pointer Click to regain control.
+- **Physical Mouse Detector**: Relinquishes Pointer control when physical mouse movement is detected.
 
 ### 🪟 Focused Window
-- **Elevated**: Do action when the focused window is running as Administrator and XSOverlay is running as User to prevent interaction deadlock.
-- **Hang**: Do action when the focused window is hung or not responding to prevent interaction deadlock.
-- **Fullscreen**: Do action if the current focused or game window is in fullscreen mode when toggling on Layout Mode.
-
-### �️ Dashboard Overlay
-- **Dashboard Notification**: Allows Notifications to be displayed over the SteamVR Dashboard.
-- **Dashboard Pointer**: Allows the Pointer to be displayed and interactive over the SteamVR Dashboard.
-- **Dashboard Settings**: Allows the Settings WebView Overlay to be displayed over the SteamVR Dashboard.
-- **Dashboard Window**: Allows Capture Overlay to be displayed over the SteamVR Dashboard.
-- **Dashboard Wrist**: Allows the Wrist Overlay to be displayed over the SteamVR Dashboard.
-- **Dashboard Keyboard**: Allows the Keyboard to be displayed over the SteamVR Dashboard.
+- **Elevated**: Action when focused window runs as Administrator and XSOverlay as User to prevent deadlocks.
+- **Hang**: Action when focused window hangs or stops responding.
+- **Fullscreen**: Action if current focused or game window is in fullscreen mode when entering Layout Mode.
 
 ### 📳 Haptic Feedback
-- **Double Click**: Plays a haptic feedback when Double Click.
-- **Grab**: Plays a haptic feedback when grabbing any Overlay.
-- **Keyboard Key**: Plays a haptic feedback when Pointer is hovering a Keyboard key.
-- **Keyboard Press**: Plays a haptic feedback when Pointer is pressing a Keyboard key.
-- **Overlay Swapping**: Plays a haptic feedback when Pointer is switching Overlay.
-- **Sticky Key Haptic**: Plays a haptic feedback when a sticky key is pressed.
-- **Pull Trigger Pointer Lock Haptic**: Plays a haptic feedback when Pull Trigger Pointer Lock.
-- **Toggle Layout Mode**: Plays a haptic feedback when toggle Layout Mode.
-- **WebView**: Plays a haptic feedback when Pointer is hovering a WebView element.
+- **Double Click**: Haptic feedback on double-click.
+- **Grab**: Haptic feedback when grabbing any overlay.
+- **Keyboard Press**: Haptic feedback when pressing a keyboard key.
+- **Overlay Swapping**: Haptic feedback when switching overlays.
+- **Sticky Key Haptic**: Haptic feedback when a sticky key is pressed.
+- **Pull Trigger Pointer Lock Haptic**: Haptic feedback when pull trigger pointer lock activates.
+- **Toggle Layout Mode**: Haptic feedback when toggling layout mode.
 
-### ⚡ Optimization
-- **Efficiency Mode**: Enables Windows Efficiency Mode for XSOverlay to reduce CPU usage when not interacting with any Overlay.
-  - **Pinned Visible**: does not trigger when Pinned Overlay is still visible in the play space.
-- **Inactive Refresh Rate**: The target Refresh Rate for XSOverlay rendering when not interacting with any Overlay. Very low value: the Layout Mode Toggle binding listener will miss some frames.
-- **OSC Thread Loop**: Instead of connecting to OSC in the loop thread, connect to the OSC server when new data is sent.
-
-- **✨ Overlay**
-- **Default Capture Overlay Texture**: Initializes a Capture Overlay with a white texture to prevent new spawns from appearing invisible.
-- **Overlay Attach Smooth**: When Capture Overlay is attached to the device, it will add more options to the Window Settings flyout to control Overlay movement behavior, using Position Dampening and Rotation Dampening settings to smooth its movement.
-- **Overlay Confirm Close**: Requires pressing the close overlay button three times to close.
-- **Overlay Curve Auto Refresh**: Automatically applies Overlay Curve changes to all active behaviors. For example, when the Overlay Curve setting changes, Overlay Scaling and Overlay Spawning are affected.
-- **Overlay Roll Curve**: Prevents an Overlay from turning invisible when curvature and rotation change simultaneously.
-- **Pin + Block Input Non Layout Mode**: Blocks interaction with 'Pinned' + 'Block Input' Overlay unless Layout Mode is active.
-- **Window Toolbar Gesture**: When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.
-- **Window Toolbar Keyboard**: Add a keyboard summon button to the Capture Overlay Toolbar.
+### ✨ Overlay
+- **Default Capture Overlay Texture**: Initializes capture overlay with a white texture to prevent invisibility on spawn.
+- **Overlay Attach Smooth**: Adds position and rotation dampening options to Window Settings flyout.
+- **Overlay Confirm Close**: Requires pressing the close button three times to close.
+- **Overlay Curve Auto Refresh**: Automatically applies overlay curve changes to active behaviors.
+- **Window Toolbar Gesture**: Right-click on window toolbar to switch windows or use thumbstick scrolling.
+- **Window Toolbar Keyboard**: Add a keyboard summon button to the capture overlay toolbar.
 
 ### ✨ Quality of Life
-- **Laser**: Draws a Laser Pointer from the VR controllers to mimic the SteamVR Dashboard for accurate targeting.
-  - **Mouse Smooth**: apply mouse smooth behavior to the Laser when active.
-- **Notification Leashed Tracker**: Notification tracking using leash-like behavior instead of smooth.
-- **WebView Wider Scroll**: Makes the WebView scrollbar wider for easier interaction.
-- **Windows Accent Color**: Using Windows accent color as XSOverlay accent color.
+- **Notification Leashed Tracker**: Notification tracking using leash-like behavior.
+- **WebView Wider Scroll**: Makes WebView scrollbar wider for easier interaction.
+- **Windows Accent Color**: Syncs Windows DWM accent color with XSOverlay.
 
-### 🔧 Fixes
-- **Load Layout Scale**: Ensures saved scale values are applied correctly when loading an Overlay Layout.
+### 🔧 Fix
+- **Window List Safety**: Suppresses Windows Graphics Capture COMExceptions to prevent crashes when querying window lists.
 
 ## ⛏️ Installation
 1. Download the plugin ZIP from [Releases](https://github.com/chaixshot/xsoverlay-tweak/releases/latest)
-2. Extract the ZIP and drop the files and folders inside ``xsoverlay-tweak`` to ``[Steam]/steamapps/common/[XSOverlay]``
-3. Launch XSOverlay.
-4. Enjoy!
-> The release ZIP file contains files from the [BepInEx Installation](https://github.com/BepInEx/BepInEx/wiki/Installation)
+2. Extract the ZIP.
+3. Run `auto-patch.bat` (or `auto-patch.ps1`), which will automatically find your XSOverlay installation and apply the patch.
+   Alternatively, manual installation steps:
+   1. The working folder is `Steam\steamapps\common\XSOverlay\Modules\ApplicationCore`.
+   2. Change the original `XSOverlay.App.dll` to `XSOverlay.App.Original.dll`; do not delete it.
+   3. Drop the `XSOverlay.App.dll` file and `mods` folder into the `XSOverlay\Modules\ApplicationCore` folder.
+4. Launch XSOverlay.
+5. Enjoy!
 
 ## ⚙️ Configuration
 
@@ -130,18 +97,10 @@ To use the Mouse Back/Forward features:
 2. This opens the SteamVR bindings menu.
 3. Edit your current binding and add a button for the `Mouse Back` and `Mouse Forward` actions.
 
-## ⛔ Disable
-Go to ``[Steam]/steamapps/common/[XSOverlay]/BepInEx/plugins/`` and remove ``xsoverlay_tweak.dll``
-
-## 🗑️ Uninstall
-Go to ``[Steam]/steamapps/common/[XSOverlay]`` and remove ``BepInEx``, ``doorstop_config.ini``, ``winhttp.dll``
-
 ## 🔨 Build From Source
 1. Download the repo from [GitHub](https://github.com/chaixshot/xsoverlay-font-changer/archive/refs/heads/main.zip)
 2. Open ***.sln** via [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/)
-3. Download libraries from [BepInEx Installation](https://github.com/BepInEx/BepInEx/wiki/Installation) - **BepInEx_win_x64_*.zip**
-4. Change project **Dependency Assenbiles** path to `./BepInEx/core` and `./XSOverlay/XSOverlay_Data/Managed`
-5. Build Solution (Ctrl+Shift+B)
+3. Build Solution (Ctrl+Shift+B)
 
 ## Other Mods
 - [Xsoverlay Font Changer](https://github.com/chaixshot/xsoverlay-font-changer): Change the XSOverlay font to your own lovely one.
