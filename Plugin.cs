@@ -93,6 +93,7 @@ public class Plugin
             harmony.CreateClassProcessor(typeof(Notification)).Patch();
 
             // Fix
+            harmony.CreateClassProcessor(typeof(Patches.Fix.CursorJump)).Patch();
             harmony.CreateClassProcessor(typeof(Patches.Fix.CursorOverlay)).Patch();
             harmony.CreateClassProcessor(typeof(Patches.Fix.WindowListSafety)).Patch();
 

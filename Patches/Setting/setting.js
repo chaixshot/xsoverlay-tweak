@@ -95,6 +95,7 @@ const SECTIONS = [
     },
     {
         name: 'Fix', priority: 10, settings: [
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorJumpFix', name: 'Cursor Jump', description: 'Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowListSafety', name: 'Window List Safety', description: 'Prevents crashes and unhandled exceptions by suppressing Windows Graphics Capture COMExceptions when querying window lists', default: true },
         ]
     },

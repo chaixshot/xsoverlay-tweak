@@ -70,6 +70,7 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<bool> WindowsAccentColor;
 
         // Fix
+        public static ConfigEntry<bool> CursorJumpFix;
         public static ConfigEntry<bool> WindowListSafety;
 
         // About
@@ -153,6 +154,7 @@ namespace xsoverlay_tweak.Config
             WindowsAccentColor = cfg.Bind("QualityOfLife", "WindowsAccentColor", true, "Using Windows accent color as XSOverlay accent color.");
 
             // Fix
+            CursorJumpFix = cfg.Bind("Fix", "CursorJumpFix", true, "Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.");
             WindowListSafety = cfg.Bind("Fix", "WindowListSafety", true, "Prevents crashes and unhandled exceptions by suppressing Windows Graphics Capture COMExceptions when querying window lists.");
 
             // About
