@@ -163,7 +163,7 @@ namespace xsoverlay_tweak.Utils
                     checkPerformanceButton();
                 })();";
 
-            JsExecutor.ExecuteOnce(session, "WristCustomAPI", jsCode, delayMs: 0, logTag: "CustomAPI");
+            JsExecutor.Execute(session, jsCode, delayMs: 0, logTag: "CustomAPI");
         }
     }
 }

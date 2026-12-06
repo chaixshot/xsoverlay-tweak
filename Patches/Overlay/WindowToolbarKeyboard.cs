@@ -99,7 +99,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             else JsExecutor.ResetKey(session, "WindowToolbarKeyboard_Inject");
 
             string script = enable ? ScriptInject : ScriptRemove;
-            JsExecutor.ExecuteOnce(session, key, script, delayMs: 0, logTag: "WindowToolbarKeyboard");
+            JsExecutor.Execute(session, script, delayMs: 0, logTag: "WindowToolbarKeyboard");
         }
 
         private static bool IsEnabled()

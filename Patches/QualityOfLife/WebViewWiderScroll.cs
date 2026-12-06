@@ -76,7 +76,7 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
             else JsExecutor.ResetKey(session, "WiderScroll_Inject");
 
             string script = enable ? CssJs : UndoJs;
-            JsExecutor.ExecuteOnce(session, key, script, delayMs: 500, logTag: "WebViewWiderScroll");
+            JsExecutor.Execute(session, script, delayMs: 500, logTag: "WebViewWiderScroll");
         }
 
         private static bool IsEnabled()

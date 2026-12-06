@@ -52,7 +52,7 @@ namespace xsoverlay_tweak.Patches.Setting
             if (string.IsNullOrEmpty(script))
                 return;
 
-            JsExecutor.ExecuteOnce(session, "SettingPage_Inject", script, delayMs: 1000, logTag: "SettingPage");
+            JsExecutor.Execute(session, script, delayMs: 1000, logTag: "SettingPage");
         }
 
         [HarmonyPatch(typeof(SettingsStore), nameof(SettingsStore.Snapshot))]
