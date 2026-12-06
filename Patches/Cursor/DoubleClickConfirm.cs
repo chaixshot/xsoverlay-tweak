@@ -1,11 +1,16 @@
+#pragma warning disable CA1416
 using HarmonyLib;
 using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using XSOverlay.Graphics;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Cursor
@@ -28,8 +33,11 @@ namespace xsoverlay_tweak.Patches.Cursor
         private const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
 
         private static Vector2 lastDesktopCoordinates = Vector2.Zero;
-
         private static bool subscribed = false;
+
+        private static bool isLoading = false;
+        private static bool isCheckmark = false;
+        private static float loadProgress = 0f;
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "PrepareStartup")]
         [HarmonyPostfix]
@@ -56,9 +64,42 @@ namespace xsoverlay_tweak.Patches.Cursor
             };
         }
 
+        [HarmonyPatch(typeof(DesktopCursor), "Map")]
+        [HarmonyPrefix]
+        public static void ChangeCursorOverlayTexture(ref DesktopCursorImage image)
+        {
+            if (!IsEnabled() || (!isLoading && !isCheckmark))
+                return;
+
+            try
+            {
+                image = isCheckmark ? CreateCheckmarkCursor() : CreateLoadingCursor(loadProgress);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed overriding cursor image in DesktopCursor.Map");
+            }
+        }
+
         private static async void ExtraDoubleClickAsync(ControllerPointer instance, int button, bool holdingTouch, Vector2 desktopCoord)
         {
-            await Task.Delay(Clicker.WinDoubleClickTime);
+            int totalDelay = Clicker.WinDoubleClickTime;
+            int stepMs = 16;
+            int elapsed = 0;
+
+            isLoading = true;
+            loadProgress = 0f;
+
+            while (elapsed < totalDelay)
+            {
+                await Task.Delay(stepMs);
+                elapsed += stepMs;
+                loadProgress = Math.Clamp((float)elapsed / totalDelay, 0f, 1f);
+            }
+
+            isLoading = false;
+            isCheckmark = true;
+
             SetCursorPos((int)desktopCoord.X, (int)desktopCoord.Y);
 
             float strength = Math.Clamp(XConfig.DoubleClickHaptic.Value / 100f, 0f, 1f);
@@ -112,6 +153,72 @@ namespace xsoverlay_tweak.Patches.Cursor
                         break;
                 }
             }
+
+            await Task.Delay(300);
+            isCheckmark = false;
+        }
+
+        private static DesktopCursorImage CreateLoadingCursor(float progress)
+        {
+            int size = 32;
+            using Bitmap bmp = new(size, size);
+            using Graphics g = Graphics.FromImage(bmp);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+
+            using Pen bgPen = new(Color.FromArgb(120, 0, 0, 0), 4);
+            g.DrawEllipse(bgPen, 4, 4, size - 8, size - 8);
+
+            using Pen progPen = new(Color.FromArgb(255, 0, 180, 255), 4);
+            float sweepAngle = Math.Clamp(progress * 360f, 0f, 360f);
+            g.DrawArc(progPen, 4, 4, size - 8, size - 8, -90f, sweepAngle);
+
+            return BitmapToCursorImage(bmp, size / 2, size / 2);
+        }
+
+        private static DesktopCursorImage CreateCheckmarkCursor()
+        {
+            int size = 32;
+            using Bitmap bmp = new(size, size);
+            using Graphics g = Graphics.FromImage(bmp);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+
+            using Brush bgBrush = new SolidBrush(Color.FromArgb(200, 0, 200, 100));
+            g.FillEllipse(bgBrush, 2, 2, size - 4, size - 4);
+
+            using Pen checkPen = new(Color.White, 3);
+            checkPen.StartCap = LineCap.Round;
+            checkPen.EndCap = LineCap.Round;
+            g.DrawLine(checkPen, 9, 16, 14, 21);
+            g.DrawLine(checkPen, 14, 21, 23, 11);
+
+            return BitmapToCursorImage(bmp, size / 2, size / 2);
+        }
+
+        private static DesktopCursorImage BitmapToCursorImage(Bitmap bmp, int hotX, int hotY)
+        {
+            int w = bmp.Width;
+            int h = bmp.Height;
+            byte[] pixels = new byte[w * h * 4];
+
+            System.Drawing.Imaging.BitmapData data = bmp.LockBits(
+                new Rectangle(0, 0, w, h),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+
+            Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+            bmp.UnlockBits(data);
+
+            for (int i = 0; i < pixels.Length; i += 4)
+            {
+                byte b = pixels[i];
+                byte r = pixels[i + 2];
+                pixels[i] = r;
+                pixels[i + 2] = b;
+            }
+
+            return new DesktopCursorImage(w, h, hotX, hotY, pixels, new Size(w, h));
         }
 
         public static bool IsEnabled()
