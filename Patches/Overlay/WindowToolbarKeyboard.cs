@@ -39,7 +39,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                         id: 'windowKeyboardButton',
                         iconClass: 'bi-keyboard-fill',
                         ariaLabel: 'Toggle Keyboard',
-                        tooltipKey: 'Keyboard',
+                        tooltipKey: 'shared.keyboard',
                         onClick: () => Api.Send('Keyboard', null, null),
                     });
 
