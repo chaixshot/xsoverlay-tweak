@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
@@ -10,6 +11,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
     internal static class JsExecutor
     {
         private static readonly ConditionalWeakTable<IBrowserSession, HashSet<string>> ExecutedKeysPerSession = [];
+        private static readonly Lock ExecLock = new();
 
         /// <summary>
         /// Executes a JavaScript snippet on a browser session, optionally after a delay.
@@ -45,12 +47,14 @@ namespace xsoverlay_tweak.Utils.EventBridge
         /// </summary>
         public static bool ExecuteOnce(IBrowserSession session, string key, string script, int delayMs = 0, string logTag = "JsExecutor")
         {
-            if (session == null || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(script)) return false;
+            if (session == null || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(script))
+                return false;
 
             HashSet<string> keys = ExecutedKeysPerSession.GetOrCreateValue(session);
             lock (keys)
             {
-                if (keys.Contains(key)) return false;
+                if (keys.Contains(key))
+                    return false;
                 keys.Add(key);
             }
 
@@ -88,6 +92,9 @@ namespace xsoverlay_tweak.Utils.EventBridge
 
         private static void RunDirect(IBrowserSession session, string script, string logTag)
         {
+            if (session == null || string.IsNullOrWhiteSpace(script))
+                return;
+
             try
             {
                 lock (ExecLock)
@@ -95,7 +102,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
             }
             catch (Exception ex)
             {
-                Logger.Error(ex, "Failed executing JS script.");
+                Logger.Error(ex, $"[{logTag}] Failed executing JS script.");
             }
         }
     }
