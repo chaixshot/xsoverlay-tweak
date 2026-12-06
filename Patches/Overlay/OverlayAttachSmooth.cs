@@ -48,6 +48,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             public int angleThreshold { get; set; }
             public int stopThreshold { get; set; }
             public float smoothSpeed { get; set; }
+            public int trackingSpace { get; set; }
         }
 
         private static readonly ConditionalWeakTable<LayoutSurface, SmoothData> SmoothTable = [];
@@ -90,7 +91,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
                 if (IsEnabled() && string.Equals(name, "WindowSettings", StringComparison.OrdinalIgnoreCase))
-                    InjectWindowSettingsSmoothUI(name, overlay);
+                    InjectWindowSettingsSmoothUI(overlay);
             };
         }
 
@@ -222,7 +223,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             }
         }
 
-        public static void InjectWindowSettingsSmoothUI(string name, BrowserOverlay overlay)
+        public static void InjectWindowSettingsSmoothUI(BrowserOverlay overlay)
         {
             if (!IsEnabled())
                 return;
@@ -230,6 +231,19 @@ namespace xsoverlay_tweak.Patches.Overlay
             IBrowserSession session = overlay?.Browser;
             if (session == null)
                 return;
+
+            (LayoutSurface state, ulong handle) = GetSelectedWindowSurface();
+            SmoothData data = GetSmoothData(state);
+            int trackingSpace = state != null ? state.Get<int>("attachedIndex", 0) : 0;
+
+            string isSmooth = data.IsSmooth ? "true" : "false";
+            string lockRoll = data.LockRoll ? "true" : "false";
+            string lockHover = data.LockHover ? "true" : "false";
+            int distThreshold = data.DistThreshold;
+            int angleThreshold = data.AngleThreshold;
+            int stopThreshold = data.StopThreshold;
+            float smoothSpeed = data.SmoothSpeed;
+            int trackingSpaceVal = trackingSpace;
 
             string jsCode = @"(function injectTweakSmoothUI() {
                 try {
@@ -259,7 +273,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                                 setting: 'Smooth',
                                 translationKey: 'Smooth',
                                 icon: { className: 'bi-water' },
-                                pressed: true,
+                                pressed: __IS_SMOOTH__,
                                 onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('Smooth', next); }
                             });
                         }
@@ -270,19 +284,21 @@ namespace xsoverlay_tweak.Patches.Overlay
                                 setting: 'LockRoll',
                                 translationKey: 'Lock Roll',
                                 icon: { className: 'bi-compass-fill' },
-                                pressed: true,
+                                pressed: __LOCK_ROLL__,
                                 onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockRoll', next); }
                             });
                         }
 
-                        window.Ui.CreateIconToggleTile(modifierStrip, {
-                            id: 'tweakLockHoverTile',
-                            setting: 'LockHover',
-                            translationKey: 'Lock Hover',
-                            icon: { className: 'bi-hand-index-thumb-fill' },
-                            pressed: true,
-                            onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockHover', next); }
-                        });
+                        if (!document.getElementById('tweakLockHoverTile')) {
+                            window.Ui.CreateIconToggleTile(modifierStrip, {
+                                id: 'tweakLockHoverTile',
+                                setting: 'LockHover',
+                                translationKey: 'Lock Hover',
+                                icon: { className: 'bi-hand-index-thumb-fill' },
+                                pressed: __LOCK_HOVER__,
+                                onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockHover', next); }
+                            });
+                        }
                     }
 
                     if (drawer && window.Ui && typeof window.Ui.CreateSliderCard === 'function') {
@@ -305,7 +321,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                                 min: 0,
                                 max: 150,
                                 step: 5,
-                                value: 0,
+                                value: __DIST_THRESHOLD__,
                                 formatValue: function(v) { return v + ' cm'; },
                                 onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('DistThreshold', val); }
                             });
@@ -318,7 +334,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                                 min: 0,
                                 max: 120,
                                 step: 5,
-                                value: 0,
+                                value: __ANGLE_THRESHOLD__,
                                 formatValue: function(v) { return v + '°'; },
                                 onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('AngleThreshold', val); }
                             });
@@ -331,7 +347,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                                 min: 0,
                                 max: 100,
                                 step: 1,
-                                value: 5,
+                                value: __STOP_THRESHOLD__,
                                 formatValue: function(v) { return v + ''; },
                                 onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('StopThreshold', val); }
                             });
@@ -344,7 +360,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                                 min: 1,
                                 max: 30,
                                 step: 1,
-                                value: 5,
+                                value: __SMOOTH_SPEED__,
                                 formatValue: function(v) { return v + ''; },
                                 onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('SmoothSpeed', val); }
                             });
@@ -373,6 +389,21 @@ namespace xsoverlay_tweak.Patches.Overlay
                         }
                     }
 
+                    function updateTweakVisibility(ts) {
+                        var show = (ts !== 0);
+                        var smoothTile = document.getElementById('tweakSmoothTile');
+                        var rollTile = document.getElementById('tweakLockRollTile');
+                        var hoverTile = document.getElementById('tweakLockHoverTile');
+                        var sliderGrid = document.getElementById('tweakSliderGrid');
+
+                        if (smoothTile) smoothTile.style.display = show ? '' : 'none';
+                        if (rollTile) rollTile.style.display = show ? '' : 'none';
+                        if (hoverTile) hoverTile.style.display = show ? '' : 'none';
+                        if (sliderGrid) sliderGrid.style.display = show ? 'grid' : 'none';
+                    }
+
+                    updateTweakVisibility(__TRACKING_SPACE__);
+
                     if (window.Api && window.Api.Client && window.Api.Client.Socket) {
                         window.Api.Client.Socket.addEventListener('message', function(msg) {
                             try {
@@ -388,6 +419,8 @@ namespace xsoverlay_tweak.Patches.Overlay
                                         if (data.angleThreshold !== undefined) updateSliderUI('AngleThreshold', data.angleThreshold, '°');
                                         if (data.stopThreshold !== undefined) updateSliderUI('StopThreshold', data.stopThreshold, '');
                                         if (data.smoothSpeed !== undefined) updateSliderUI('SmoothSpeed', data.smoothSpeed, '');
+
+                                        if (data.trackingSpace !== undefined) updateTweakVisibility(data.trackingSpace);
                                     }
                                 }
                             } catch(e) {}
@@ -398,7 +431,17 @@ namespace xsoverlay_tweak.Patches.Overlay
                 }
             })()";
 
-            JsExecutor.Execute(session, jsCode, delayMs: 1000, logTag: "OverlayAttachSmooth");
+            jsCode = jsCode
+                .Replace("__IS_SMOOTH__", isSmooth)
+                .Replace("__LOCK_ROLL__", lockRoll)
+                .Replace("__LOCK_HOVER__", lockHover)
+                .Replace("__DIST_THRESHOLD__", distThreshold.ToString())
+                .Replace("__ANGLE_THRESHOLD__", angleThreshold.ToString())
+                .Replace("__STOP_THRESHOLD__", stopThreshold.ToString())
+                .Replace("__SMOOTH_SPEED__", smoothSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Replace("__TRACKING_SPACE__", trackingSpaceVal.ToString());
+
+            JsExecutor.Execute(session, jsCode, delayMs: 500, logTag: "OverlayAttachSmooth");
         }
 
         private static (LayoutSurface state, ulong handle) GetSelectedWindowSurface()
@@ -482,6 +525,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             if (state != null)
             {
                 SmoothData data = GetSmoothData(state);
+                int trackingSpace = state.Get<int>("attachedIndex", 0);
                 AttachedInformation info = new()
                 {
                     isSmooth = data.IsSmooth,
@@ -490,7 +534,8 @@ namespace xsoverlay_tweak.Patches.Overlay
                     distThreshold = data.DistThreshold,
                     angleThreshold = data.AngleThreshold,
                     stopThreshold = data.StopThreshold,
-                    smoothSpeed = data.SmoothSpeed
+                    smoothSpeed = data.SmoothSpeed,
+                    trackingSpace = trackingSpace
                 };
 
                 HostCommandsReplyMethod?.Invoke(__instance, [target ?? "systemui_windowsettings", "UpdateAttachedInformation", info, null, null]);
@@ -561,6 +606,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                     if (state != null)
                     {
                         SmoothData data = GetSmoothData(state);
+                        int trackingSpace = state.Get<int>("attachedIndex", 0);
                         AttachedInformation info = new()
                         {
                             isSmooth = data.IsSmooth,
@@ -569,7 +615,8 @@ namespace xsoverlay_tweak.Patches.Overlay
                             distThreshold = data.DistThreshold,
                             angleThreshold = data.AngleThreshold,
                             stopThreshold = data.StopThreshold,
-                            smoothSpeed = data.SmoothSpeed
+                            smoothSpeed = data.SmoothSpeed,
+                            trackingSpace = trackingSpace
                         };
 
                         MethodInfo replyMethod = AccessTools.Method(message.GetType().DeclaringType ?? XSOverlayHelper.Workspace.GetType(), "Reply", [typeof(string), typeof(string), typeof(object), typeof(string), typeof(string)]);
