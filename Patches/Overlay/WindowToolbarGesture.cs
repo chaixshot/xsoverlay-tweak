@@ -35,12 +35,13 @@ namespace xsoverlay_tweak.Patches.Overlay
         private static BrowserOverlay toolbarOverlay;
         private static bool scrollWasActiveLastFrame;
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void CaptureToolbarOverlay(string name, BrowserOverlay __result)
+        static WindowToolbarGesture()
         {
-            if (string.Equals(name, "WindowToolbar", StringComparison.OrdinalIgnoreCase))
-                toolbarOverlay = __result;
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
+            {
+                if (string.Equals(name, "WindowToolbar", StringComparison.OrdinalIgnoreCase))
+                    toolbarOverlay = overlay;
+            };
         }
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]

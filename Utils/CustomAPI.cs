@@ -30,89 +30,18 @@ namespace xsoverlay_tweak.Utils
             public bool ByClick { get; set; }
         }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void InjectWristCustomAPI(string name, BrowserOverlay __result)
+        static CustomAPI()
         {
-            if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
-                IBrowserSession session = __result.Browser;
-                if (session == null) return;
-
-                string jsCode = @"
-                    (function hookWristEvents() {
-                        if (window.toolbarContext && typeof window.toolbarContext.onToggleMediaPlayer === 'function') {
-                            const ctx = window.toolbarContext;
-
-                            const sendMediaState = (byClick) => {
-                                try {
-                                    const isShown = ctx.state?.ShowMediaPlayer;
-                                    const payload = JSON.stringify({
-                                        Visible: !!isShown,
-                                        ByClick: !!byClick
-                                    });
-                                    ctx.api.Send('Tweak_ToggleMediaPlayer', payload, null);
-                                } catch (e) {
-                                    console.error('[Tweak Wrist Hook Error]', e);
-                                }
-                            };
-
-                            if (!ctx.onToggleMediaPlayer._tweakHooked) {
-                                const originalToggle = ctx.onToggleMediaPlayer;
-                                ctx.onToggleMediaPlayer = function(override) {
-                                    originalToggle.apply(this, arguments);
-                                    sendMediaState(true);
-                                };
-                                ctx.onToggleMediaPlayer._tweakHooked = true;
-                            }
-
-                            if (typeof ctx.onThemeMediaPlayer === 'function' && !ctx.onThemeMediaPlayer._tweakHooked) {
-                                const originalTheme = ctx.onThemeMediaPlayer;
-                                ctx.onThemeMediaPlayer = function(useMediaTheme, sendApiEvent) {
-                                    const wasShown = ctx.state?.ShowMediaPlayer;
-                                    originalTheme.apply(this, arguments);
-                                    const isNowShown = ctx.state?.ShowMediaPlayer;
-
-                                    if (wasShown !== isNowShown || (useMediaTheme && isNowShown)) {
-                                        sendMediaState(false);
-                                    }
-                                };
-                                ctx.onThemeMediaPlayer._tweakHooked = true;
-                            }
-                        } else {
-                            setTimeout(hookWristEvents, 50);
-                        }
-
-                        const checkPerformanceButton = () => {
-                            const ctx = window.toolbarContext;
-                            if (ctx && ctx.state && ctx.state.MiniToolbar && ctx.state.MiniToolbar.PerformanceStats && ctx.api) {
-                                const perfBtn = ctx.state.MiniToolbar.PerformanceStats;
-                                if (!perfBtn._tweakPerformanceHooked) {
-                                    perfBtn.addEventListener('click', (e) => {
-                                        setTimeout(function () { perfBtn.blur(); }, 150);
-                                        try {
-                                            const isShown = ctx.state?.ShowPerformanceMonitor;
-                                            const payload = JSON.stringify({
-                                                Visible: !isShown,
-                                                ByClick: true
-                                            });
-                                            ctx.api.Send('Tweak_TogglePerformanceStats', payload, null);
-                                        } catch (err) {
-                                            console.error('[Tweak Perf Hook Error]', err);
-                                        }
-                                    }, false);
-                                    perfBtn._tweakPerformanceHooked = true;
-                                }
-                            } else {
-                                setTimeout(checkPerformanceButton, 50);
-                            }
-                        };
-                        checkPerformanceButton();
-                    })();";
-
-                JsExecutor.ExecuteOnce(session, "WristCustomAPI", jsCode, delayMs: 0, logTag: "CustomAPI");
-            }
+                if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
+                {
+                    JsExecutor.ResetKey(session, "WristCustomAPI");
+                    InjectWristCustomAPI(overlay);
+                }
+            };
         }
+
 
         [HarmonyPatch("XSOverlay.App.HostCommands", "Dispatch")]
         [HarmonyPrefix]
@@ -148,6 +77,86 @@ namespace xsoverlay_tweak.Utils
             {
                 Logger.Error(ex, "Failed handling dispatch command");
             }
+        }
+
+        public static void InjectWristCustomAPI(BrowserOverlay overlay)
+        {
+            IBrowserSession session = overlay?.Browser;
+            if (session == null)
+                return;
+
+            string jsCode = @"
+                (function hookWristEvents() {
+                    if (window.toolbarContext && typeof window.toolbarContext.onToggleMediaPlayer === 'function') {
+                        const ctx = window.toolbarContext;
+
+                        const sendMediaState = (byClick) => {
+                            try {
+                                const isShown = ctx.state?.ShowMediaPlayer;
+                                const payload = JSON.stringify({
+                                    Visible: !!isShown,
+                                    ByClick: !!byClick
+                                });
+                                ctx.api.Send('Tweak_ToggleMediaPlayer', payload, null);
+                            } catch (e) {
+                                console.error('[Tweak Wrist Hook Error]', e);
+                            }
+                        };
+
+                        if (!ctx.onToggleMediaPlayer._tweakHooked) {
+                            const originalToggle = ctx.onToggleMediaPlayer;
+                            ctx.onToggleMediaPlayer = function(override) {
+                                originalToggle.apply(this, arguments);
+                                sendMediaState(true);
+                            };
+                            ctx.onToggleMediaPlayer._tweakHooked = true;
+                        }
+
+                        if (typeof ctx.onThemeMediaPlayer === 'function' && !ctx.onThemeMediaPlayer._tweakHooked) {
+                            const originalTheme = ctx.onThemeMediaPlayer;
+                            ctx.onThemeMediaPlayer = function(useMediaTheme, sendApiEvent) {
+                                const wasShown = ctx.state?.ShowMediaPlayer;
+                                originalTheme.apply(this, arguments);
+                                const isNowShown = ctx.state?.ShowMediaPlayer;
+
+                                if (wasShown !== isNowShown || (useMediaTheme && isNowShown)) {
+                                    sendMediaState(false);
+                                }
+                            };
+                            ctx.onThemeMediaPlayer._tweakHooked = true;
+                        }
+                    } else {
+                        setTimeout(hookWristEvents, 50);
+                    }
+
+                    const checkPerformanceButton = () => {
+                        const ctx = window.toolbarContext;
+                        if (ctx && ctx.state && ctx.state.MiniToolbar && ctx.state.MiniToolbar.PerformanceStats && ctx.api) {
+                            const perfBtn = ctx.state.MiniToolbar.PerformanceStats;
+                            if (!perfBtn._tweakPerformanceHooked) {
+                                perfBtn.addEventListener('click', (e) => {
+                                    setTimeout(function () { perfBtn.blur(); }, 150);
+                                    try {
+                                        const isShown = ctx.state?.ShowPerformanceMonitor;
+                                        const payload = JSON.stringify({
+                                            Visible: !isShown,
+                                            ByClick: true
+                                        });
+                                        ctx.api.Send('Tweak_TogglePerformanceStats', payload, null);
+                                    } catch (err) {
+                                        console.error('[Tweak Perf Hook Error]', err);
+                                    }
+                                }, false);
+                                perfBtn._tweakPerformanceHooked = true;
+                            }
+                        } else {
+                            setTimeout(checkPerformanceButton, 50);
+                        }
+                    };
+                    checkPerformanceButton();
+                })();";
+
+            JsExecutor.ExecuteOnce(session, "WristCustomAPI", jsCode, delayMs: 0, logTag: "CustomAPI");
         }
     }
 }

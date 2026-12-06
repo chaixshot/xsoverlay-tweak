@@ -110,7 +110,8 @@ const SECTIONS = [
 
 // --- Language Map Interceptor for HTML Descriptions ---
 const registerLanguageKeys = (map) => {
-    if (!map) return;
+    if (!map)
+        return;
     SECTIONS.forEach(s => {
         s.settings.forEach(set => {
             if (set.description) {
@@ -328,7 +329,8 @@ function updateHtmlDescriptions() {
 let lastActivationTime = 0;
 function activateCustomPage() {
     const now = Date.now();
-    if (now - lastActivationTime < 200) return;
+    if (now - lastActivationTime < 200)
+        return;
     lastActivationTime = now;
 
     registerCustomPage();

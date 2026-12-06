@@ -31,7 +31,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         private static void EnsureInitialized()
         {
-            if (isInitialized) return;
+            if (isInitialized)
+                return;
 
             isInitialized = true;
 
@@ -133,7 +134,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         private static void WinEventCallback(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
         {
-            if (hwnd == IntPtr.Zero || idObject != 0) return;
+            if (hwnd == IntPtr.Zero || idObject != 0)
+                return;
 
             bool isHanging = IsHungAppWindow(hwnd);
             OnFocusedWindowChanged?.Invoke(isHanging);
@@ -141,7 +143,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         private static void SetupHook()
         {
-            if (hookHandle != IntPtr.Zero) return;
+            if (hookHandle != IntPtr.Zero)
+                return;
 
             // Start Hook
             hookDelegate = new WinEventDelegate(WinEventCallback);
@@ -166,7 +169,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             }
 
             // Stop Hook
-            if (hookHandle == IntPtr.Zero) return;
+            if (hookHandle == IntPtr.Zero)
+                return;
             UnhookWinEvent(hookHandle);
             hookHandle = IntPtr.Zero;
             hookDelegate = null;

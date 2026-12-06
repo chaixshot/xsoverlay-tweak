@@ -60,7 +60,8 @@ namespace xsoverlay_tweak.Patches.Pointer
         [HarmonyPostfix]
         public static void RestorePointerAccentColor(object __instance)
         {
-            if (!IsEnabled()) return;
+            if (!IsEnabled())
+                return;
 
             PointerAccentProp.SetValue(__instance, originalAccentColor);
         }

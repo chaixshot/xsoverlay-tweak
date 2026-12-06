@@ -14,7 +14,8 @@ namespace xsoverlay_tweak.Utils
         [HarmonyPrepare]
         public static void Prepare() // Execute before XSOverlay started to make sure other patch able to get global var.
         {
-            if (isInitialized) return;
+            if (isInitialized)
+                return;
             isInitialized = true;
 
             PatchCoreJavaScriptFiles();

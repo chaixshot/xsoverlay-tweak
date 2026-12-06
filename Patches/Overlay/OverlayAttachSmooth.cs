@@ -78,6 +78,15 @@ namespace xsoverlay_tweak.Patches.Overlay
         private static readonly MethodInfo WindowsMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "Windows");
         private static readonly MethodInfo HostCommandsReplyMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.HostCommands"), "Reply", [typeof(string), typeof(string), typeof(object), typeof(string), typeof(string)]);
 
+        static OverlayAttachSmooth()
+        {
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
+            {
+                if (IsEnabled() && string.Equals(name, "WindowSettings", StringComparison.OrdinalIgnoreCase))
+                    InjectWindowSettingsSmoothUI(name, overlay);
+            };
+        }
+
         [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
         [HarmonyPrefix]
         public static void TrackControllerPointerHoveredOverlays(ControllerPointer __instance, IOverlayContent target)
@@ -206,186 +215,183 @@ namespace xsoverlay_tweak.Patches.Overlay
             }
         }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void InjectWindowSettingsSmoothUI(string name, BrowserOverlay __result)
+        public static void InjectWindowSettingsSmoothUI(string name, BrowserOverlay overlay)
         {
             if (!IsEnabled())
                 return;
 
-            if (string.Equals(name, "WindowSettings", StringComparison.OrdinalIgnoreCase))
-            {
-                IBrowserSession session = __result?.Browser;
-                if (session == null)
-                    return;
+            IBrowserSession session = overlay?.Browser;
+            if (session == null)
+                return;
 
-                string jsCode = @"(function injectTweakSmoothUI() {
-                    try {
-                        const modifierStrip = document.querySelector('.modifier-strip');
-                        const sliderGrid = document.querySelector('.slider-grid');
-                        const drawer = document.querySelector('.drawer-view');
-                        if (!drawer || document.getElementById('tweakLockHoverTile')) return;
+            string jsCode = @"(function injectTweakSmoothUI() {
+                try {
+                    const modifierStrip = document.querySelector('.modifier-strip');
+                    const sliderGrid = document.querySelector('.slider-grid');
+                    const drawer = document.querySelector('.drawer-view');
+                    if (!drawer || document.getElementById('tweakLockHoverTile'))
+                        return;
 
-                        if (window.context && window.context.languageMap) {
-                            window.context.languageMap['Distance'] = 'Distance';
-                            window.context.languageMap['Angle'] = 'Angle';
-                            window.context.languageMap['Stop Threshold'] = 'Stop Threshold';
-                            window.context.languageMap['Smooth Speed'] = 'Smooth Speed';
-                            window.context.languageMap['Smooth'] = 'Smooth';
-                            window.context.languageMap['Lock Roll'] = 'Lock Roll';
-                            window.context.languageMap['Lock Hover'] = 'Lock Hover';
-                        }
-
-                        if (sliderGrid) sliderGrid.style.flex = 'none';
-                        drawer.style.overflowY = 'auto';
-
-                        if (modifierStrip && window.Ui && typeof window.Ui.CreateIconToggleTile === 'function') {
-                            if (!document.getElementById('tweakSmoothTile')) {
-                                window.Ui.CreateIconToggleTile(modifierStrip, {
-                                    id: 'tweakSmoothTile',
-                                    setting: 'Smooth',
-                                    translationKey: 'Smooth',
-                                    icon: { className: 'bi-water' },
-                                    pressed: true,
-                                    onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('Smooth', next); }
-                                });
-                            }
-
-                            if (!document.getElementById('tweakLockRollTile')) {
-                                window.Ui.CreateIconToggleTile(modifierStrip, {
-                                    id: 'tweakLockRollTile',
-                                    setting: 'LockRoll',
-                                    translationKey: 'Lock Roll',
-                                    icon: { className: 'bi-compass-fill' },
-                                    pressed: true,
-                                    onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockRoll', next); }
-                                });
-                            }
-
-                            window.Ui.CreateIconToggleTile(modifierStrip, {
-                                id: 'tweakLockHoverTile',
-                                setting: 'LockHover',
-                                translationKey: 'Lock Hover',
-                                icon: { className: 'bi-hand-index-thumb-fill' },
-                                pressed: true,
-                                onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockHover', next); }
-                            });
-                        }
-
-                        if (drawer && window.Ui && typeof window.Ui.CreateSliderCard === 'function') {
-                            let tweakGrid = document.getElementById('tweakSliderGrid');
-                            if (!tweakGrid) {
-                                tweakGrid = document.createElement('div');
-                                tweakGrid.id = 'tweakSliderGrid';
-                                tweakGrid.style.display = 'grid';
-                                tweakGrid.style.gridTemplateColumns = '1fr 1fr';
-                                tweakGrid.style.gap = '6px';
-                                tweakGrid.style.marginTop = '0px';
-                                tweakGrid.style.flexShrink = '0';
-                                drawer.appendChild(tweakGrid);
-                            }
-
-                            if (!document.getElementById('DistThreshold')) {
-                                window.Ui.CreateSliderCard(tweakGrid, {
-                                    id: 'DistThreshold',
-                                    translationKey: 'Distance',
-                                    min: 0,
-                                    max: 150,
-                                    step: 5,
-                                    value: 0,
-                                    formatValue: function(v) { return v + ' cm'; },
-                                    onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('DistThreshold', val); }
-                                });
-                            }
-
-                            if (!document.getElementById('AngleThreshold')) {
-                                window.Ui.CreateSliderCard(tweakGrid, {
-                                    id: 'AngleThreshold',
-                                    translationKey: 'Angle',
-                                    min: 0,
-                                    max: 120,
-                                    step: 5,
-                                    value: 0,
-                                    formatValue: function(v) { return v + '°'; },
-                                    onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('AngleThreshold', val); }
-                                });
-                            }
-
-                            if (!document.getElementById('StopThreshold')) {
-                                window.Ui.CreateSliderCard(tweakGrid, {
-                                    id: 'StopThreshold',
-                                    translationKey: 'Stop Threshold',
-                                    min: 0,
-                                    max: 100,
-                                    step: 1,
-                                    value: 5,
-                                    formatValue: function(v) { return v + ''; },
-                                    onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('StopThreshold', val); }
-                                });
-                            }
-
-                            if (!document.getElementById('SmoothSpeed')) {
-                                window.Ui.CreateSliderCard(tweakGrid, {
-                                    id: 'SmoothSpeed',
-                                    translationKey: 'Smooth Speed',
-                                    min: 1,
-                                    max: 30,
-                                    step: 1,
-                                    value: 5,
-                                    formatValue: function(v) { return v + ''; },
-                                    onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('SmoothSpeed', val); }
-                                });
-                            }
-                        }
-
-                        function setTileState(tileId, active) {
-                            var el = document.getElementById(tileId);
-                            if (el) {
-                                el.setAttribute('aria-pressed', active ? 'true' : 'false');
-                            }
-                        }
-
-                        function updateSliderUI(cardId, val, unit) {
-                            var card = document.getElementById(cardId);
-                            if (!card) return;
-                            var input = card.tagName === 'INPUT' ? card : card.querySelector('input');
-                            if (input) {
-                                input.value = val;
-                                input.dispatchEvent(new Event('input', { bubbles: true }));
-                            }
-                            var valEl = card.querySelector('.value') || card.querySelector('.slider-value') || card.querySelector('span');
-                            if (valEl && card.tagName !== 'INPUT') {
-                                valEl.textContent = val + (unit ? ' ' + unit : '');
-                            }
-                        }
-
-                        if (window.Api && window.Api.Client && window.Api.Client.Socket) {
-                            window.Api.Client.Socket.addEventListener('message', function(msg) {
-                                try {
-                                    var decoded = window.Api.Parse ? window.Api.Parse(msg) : JSON.parse(msg.data);
-                                    if (decoded && (decoded.Command === 'UpdateActiveOverlayInformation' || decoded.Command === 'UpdateAttachedInformation')) {
-                                        var data = typeof decoded.JsonData === 'string' ? JSON.parse(decoded.JsonData) : decoded.JsonData;
-                                        if (data) {
-                                            if (data.isSmooth !== undefined) setTileState('tweakSmoothTile', !!data.isSmooth);
-                                            if (data.lockRoll !== undefined) setTileState('tweakLockRollTile', !!data.lockRoll);
-                                            if (data.lockHover !== undefined) setTileState('tweakLockHoverTile', !!data.lockHover);
-
-                                            if (data.distThreshold !== undefined) updateSliderUI('DistThreshold', data.distThreshold, 'cm');
-                                            if (data.angleThreshold !== undefined) updateSliderUI('AngleThreshold', data.angleThreshold, '°');
-                                            if (data.stopThreshold !== undefined) updateSliderUI('StopThreshold', data.stopThreshold, '');
-                                            if (data.smoothSpeed !== undefined) updateSliderUI('SmoothSpeed', data.smoothSpeed, '');
-                                        }
-                                    }
-                                } catch(e) {}
-                            });
-                        }
-                    } catch (e) {
-                        console.error('[Tweak Smooth Inject Error]', e);
+                    if (window.context && window.context.languageMap) {
+                        window.context.languageMap['Distance'] = 'Distance';
+                        window.context.languageMap['Angle'] = 'Angle';
+                        window.context.languageMap['Stop Threshold'] = 'Stop Threshold';
+                        window.context.languageMap['Smooth Speed'] = 'Smooth Speed';
+                        window.context.languageMap['Smooth'] = 'Smooth';
+                        window.context.languageMap['Lock Roll'] = 'Lock Roll';
+                        window.context.languageMap['Lock Hover'] = 'Lock Hover';
                     }
-                })()";
 
-                JsExecutor.Execute(session, jsCode, delayMs: 1000, logTag: "OverlayAttachSmooth");
-            }
+                    if (sliderGrid) sliderGrid.style.flex = 'none';
+                    drawer.style.overflowY = 'auto';
+
+                    if (modifierStrip && window.Ui && typeof window.Ui.CreateIconToggleTile === 'function') {
+                        if (!document.getElementById('tweakSmoothTile')) {
+                            window.Ui.CreateIconToggleTile(modifierStrip, {
+                                id: 'tweakSmoothTile',
+                                setting: 'Smooth',
+                                translationKey: 'Smooth',
+                                icon: { className: 'bi-water' },
+                                pressed: true,
+                                onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('Smooth', next); }
+                            });
+                        }
+
+                        if (!document.getElementById('tweakLockRollTile')) {
+                            window.Ui.CreateIconToggleTile(modifierStrip, {
+                                id: 'tweakLockRollTile',
+                                setting: 'LockRoll',
+                                translationKey: 'Lock Roll',
+                                icon: { className: 'bi-compass-fill' },
+                                pressed: true,
+                                onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockRoll', next); }
+                            });
+                        }
+
+                        window.Ui.CreateIconToggleTile(modifierStrip, {
+                            id: 'tweakLockHoverTile',
+                            setting: 'LockHover',
+                            translationKey: 'Lock Hover',
+                            icon: { className: 'bi-hand-index-thumb-fill' },
+                            pressed: true,
+                            onToggle: function(next) { if (window.sendOverlaySetting) window.sendOverlaySetting('LockHover', next); }
+                        });
+                    }
+
+                    if (drawer && window.Ui && typeof window.Ui.CreateSliderCard === 'function') {
+                        let tweakGrid = document.getElementById('tweakSliderGrid');
+                        if (!tweakGrid) {
+                            tweakGrid = document.createElement('div');
+                            tweakGrid.id = 'tweakSliderGrid';
+                            tweakGrid.style.display = 'grid';
+                            tweakGrid.style.gridTemplateColumns = '1fr 1fr';
+                            tweakGrid.style.gap = '6px';
+                            tweakGrid.style.marginTop = '0px';
+                            tweakGrid.style.flexShrink = '0';
+                            drawer.appendChild(tweakGrid);
+                        }
+
+                        if (!document.getElementById('DistThreshold')) {
+                            window.Ui.CreateSliderCard(tweakGrid, {
+                                id: 'DistThreshold',
+                                translationKey: 'Distance',
+                                min: 0,
+                                max: 150,
+                                step: 5,
+                                value: 0,
+                                formatValue: function(v) { return v + ' cm'; },
+                                onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('DistThreshold', val); }
+                            });
+                        }
+
+                        if (!document.getElementById('AngleThreshold')) {
+                            window.Ui.CreateSliderCard(tweakGrid, {
+                                id: 'AngleThreshold',
+                                translationKey: 'Angle',
+                                min: 0,
+                                max: 120,
+                                step: 5,
+                                value: 0,
+                                formatValue: function(v) { return v + '°'; },
+                                onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('AngleThreshold', val); }
+                            });
+                        }
+
+                        if (!document.getElementById('StopThreshold')) {
+                            window.Ui.CreateSliderCard(tweakGrid, {
+                                id: 'StopThreshold',
+                                translationKey: 'Stop Threshold',
+                                min: 0,
+                                max: 100,
+                                step: 1,
+                                value: 5,
+                                formatValue: function(v) { return v + ''; },
+                                onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('StopThreshold', val); }
+                            });
+                        }
+
+                        if (!document.getElementById('SmoothSpeed')) {
+                            window.Ui.CreateSliderCard(tweakGrid, {
+                                id: 'SmoothSpeed',
+                                translationKey: 'Smooth Speed',
+                                min: 1,
+                                max: 30,
+                                step: 1,
+                                value: 5,
+                                formatValue: function(v) { return v + ''; },
+                                onChange: function(val) { if (window.sendOverlaySetting) window.sendOverlaySetting('SmoothSpeed', val); }
+                            });
+                        }
+                    }
+
+                    function setTileState(tileId, active) {
+                        var el = document.getElementById(tileId);
+                        if (el) {
+                            el.setAttribute('aria-pressed', active ? 'true' : 'false');
+                        }
+                    }
+
+                    function updateSliderUI(cardId, val, unit) {
+                        var card = document.getElementById(cardId);
+                        if (!card)
+                            return;
+                        var input = card.tagName === 'INPUT' ? card : card.querySelector('input');
+                        if (input) {
+                            input.value = val;
+                            input.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                        var valEl = card.querySelector('.value') || card.querySelector('.slider-value') || card.querySelector('span');
+                        if (valEl && card.tagName !== 'INPUT') {
+                            valEl.textContent = val + (unit ? ' ' + unit : '');
+                        }
+                    }
+
+                    if (window.Api && window.Api.Client && window.Api.Client.Socket) {
+                        window.Api.Client.Socket.addEventListener('message', function(msg) {
+                            try {
+                                var decoded = window.Api.Parse ? window.Api.Parse(msg) : JSON.parse(msg.data);
+                                if (decoded && (decoded.Command === 'UpdateActiveOverlayInformation' || decoded.Command === 'UpdateAttachedInformation')) {
+                                    var data = typeof decoded.JsonData === 'string' ? JSON.parse(decoded.JsonData) : decoded.JsonData;
+                                    if (data) {
+                                        if (data.isSmooth !== undefined) setTileState('tweakSmoothTile', !!data.isSmooth);
+                                        if (data.lockRoll !== undefined) setTileState('tweakLockRollTile', !!data.lockRoll);
+                                        if (data.lockHover !== undefined) setTileState('tweakLockHoverTile', !!data.lockHover);
+
+                                        if (data.distThreshold !== undefined) updateSliderUI('DistThreshold', data.distThreshold, 'cm');
+                                        if (data.angleThreshold !== undefined) updateSliderUI('AngleThreshold', data.angleThreshold, '°');
+                                        if (data.stopThreshold !== undefined) updateSliderUI('StopThreshold', data.stopThreshold, '');
+                                        if (data.smoothSpeed !== undefined) updateSliderUI('SmoothSpeed', data.smoothSpeed, '');
+                                    }
+                                }
+                            } catch(e) {}
+                        });
+                    }
+                } catch (e) {
+                    console.error('[Tweak Smooth Inject Error]', e);
+                }
+            })()";
+
+            JsExecutor.Execute(session, jsCode, delayMs: 1000, logTag: "OverlayAttachSmooth");
         }
 
         private static (LayoutSurface state, ulong handle) GetSelectedWindowSurface()

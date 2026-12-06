@@ -1,4 +1,3 @@
-using HarmonyLib;
 using System;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
@@ -14,7 +13,8 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
 
         private const string CssJs = @"
             (function() {
-                if (!document.head) return;
+                if (!document.head)
+                    return;
                 const id = '" + StyleId + @"';
                 let style = document.getElementById(id);
                 if (!style) {
@@ -39,27 +39,26 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
 
         static WebViewWiderScroll()
         {
-            XConfig.WebViewWiderScroll?.SettingChanged += (sender, args) =>
+            XConfig.WebViewWiderScroll.SettingChanged += (sender, args) =>
             {
                 ApplyOrRemoveWiderScroll();
             };
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
+            {
+                if (string.Equals(name, "Settings", StringComparison.OrdinalIgnoreCase))
+                {
+                    settingsOverlay = overlay;
+                    ApplyOrRemoveWiderScroll();
+                }
+            };
         }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void CaptureBrowserOverlayOnOpen(string name, BrowserOverlay __result)
-        {
-            if (string.Equals(name, "Settings", StringComparison.OrdinalIgnoreCase))
-            {
-                settingsOverlay = __result;
-                ApplyOrRemoveWiderScroll();
-            }
-        }
 
         public static void ApplyOrRemoveWiderScroll()
         {
-            IBrowserSession session = settingsOverlay.Browser;
-            if (session == null) return;
+            IBrowserSession session = settingsOverlay?.Browser;
+            if (session == null)
+                return;
 
             bool enable = IsEnabled();
             string key = enable ? "WiderScroll_Inject" : "WiderScroll_Remove";

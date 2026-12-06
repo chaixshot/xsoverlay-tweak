@@ -15,7 +15,8 @@ namespace xsoverlay_tweak.Patches.Wrist
         {
             CustomAPI.OnStartStopPerformanceMonitor += (enable) =>
             {
-                if (!IsEnabled()) return;
+                if (!IsEnabled())
+                    return;
 
                 CustomSettings.Settings.IsPerformanceMonitorOpened = enable;
                 CustomSettings.SaveSettings();
@@ -23,54 +24,58 @@ namespace xsoverlay_tweak.Patches.Wrist
 
             CustomAPI.OnToggleMediaPlayer += (enable, byClick) =>
             {
-                if (!IsEnabled() || !byClick) return;
+                if (!IsEnabled() || !byClick)
+                    return;
 
                 CustomSettings.Settings.IsMediaPlayerOpened = enable;
                 CustomSettings.SaveSettings();
             };
+
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
+            {
+                if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
+                    RestoreWristState(overlay);
+            };
         }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void RestoreWristState(string name, BrowserOverlay __result)
+        public static void RestoreWristState(BrowserOverlay overlay)
         {
-            if (!IsEnabled()) return;
+            if (!IsEnabled())
+                return;
 
-            if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
-            {
-                IBrowserSession session = __result.Browser;
-                if (session == null) return;
+            IBrowserSession session = overlay.Browser;
+            if (session == null)
+                return;
 
-                string perfOpen = CustomSettings.Settings.IsPerformanceMonitorOpened ? "true" : "false";
-                string mediaOpen = CustomSettings.Settings.IsMediaPlayerOpened ? "true" : "false";
+            string perfOpen = CustomSettings.Settings.IsPerformanceMonitorOpened ? "true" : "false";
+            string mediaOpen = CustomSettings.Settings.IsMediaPlayerOpened ? "true" : "false";
 
-                string jsCode = $@"
-                    (function restoreWristToolbarState() {{
-                        if (window.toolbarContext) {{
-                            const ctx = window.toolbarContext;
+            string jsCode = $@"
+                (function restoreWristToolbarState() {{
+                    if (window.toolbarContext) {{
+                        const ctx = window.toolbarContext;
 
-                            if ({perfOpen} && !ctx.state?.ShowPerformanceMonitor) {{
-                                if (ctx.state?.MiniToolbar?.PerformanceStats) {{
-                                    ctx.state.MiniToolbar.PerformanceStats.click();
-                                }} else if (ctx.api?.Send) {{
-                                    ctx.api.Send('TogglePerformanceStats', null, null);
-                                }}
+                        if ({perfOpen} && !ctx.state?.ShowPerformanceMonitor) {{
+                            if (ctx.state?.MiniToolbar?.PerformanceStats) {{
+                                ctx.state.MiniToolbar.PerformanceStats.click();
+                            }} else if (ctx.api?.Send) {{
+                                ctx.api.Send('TogglePerformanceStats', null, null);
                             }}
-
-                            if ({mediaOpen} && !ctx.state?.ShowMediaPlayer) {{
-                                if (typeof ctx.onToggleMediaPlayer === 'function') {{
-                                    ctx.onToggleMediaPlayer();
-                                }} else if (ctx.state?.MiniToolbar?.MediaPlayer) {{
-                                    ctx.state.MiniToolbar.MediaPlayer.click();
-                                }}
-                            }}
-                        }} else {{
-                            setTimeout(restoreWristToolbarState, 50);
                         }}
-                    }})();";
 
-                JsExecutor.Execute(session, jsCode, delayMs: 1500, logTag: "WristStateRestore");
-            }
+                        if ({mediaOpen} && !ctx.state?.ShowMediaPlayer) {{
+                            if (typeof ctx.onToggleMediaPlayer === 'function') {{
+                                ctx.onToggleMediaPlayer();
+                            }} else if (ctx.state?.MiniToolbar?.MediaPlayer) {{
+                                ctx.state.MiniToolbar.MediaPlayer.click();
+                            }}
+                        }}
+                    }} else {{
+                        setTimeout(restoreWristToolbarState, 50);
+                    }}
+                }})();";
+
+            JsExecutor.Execute(session, jsCode, delayMs: 1500, logTag: "WristStateRestore");
         }
 
         private static bool IsEnabled()

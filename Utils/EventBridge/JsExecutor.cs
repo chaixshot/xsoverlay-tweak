@@ -16,12 +16,11 @@ namespace xsoverlay_tweak.Utils.EventBridge
         /// </summary>
         public static void Execute(IBrowserSession session, string script, int delayMs = 0, string logTag = "JsExecutor")
         {
-            if (session == null || string.IsNullOrWhiteSpace(script)) return;
+            if (session == null || string.IsNullOrWhiteSpace(script))
+                return;
 
             if (delayMs <= 0)
-            {
                 RunDirect(session, script, logTag);
-            }
             else
             {
                 Task.Run(async () =>
@@ -38,9 +37,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
         public static void Execute(BrowserOverlay overlay, string script, int delayMs = 0, string logTag = "JsExecutor")
         {
             if (overlay?.Browser != null)
-            {
                 Execute(overlay.Browser, script, delayMs, logTag);
-            }
         }
 
         /// <summary>
@@ -66,13 +63,26 @@ namespace xsoverlay_tweak.Utils.EventBridge
         /// </summary>
         public static void ResetKey(IBrowserSession session, string key)
         {
-            if (session == null || string.IsNullOrWhiteSpace(key)) return;
+            if (session == null || string.IsNullOrWhiteSpace(key))
+                return;
             if (ExecutedKeysPerSession.TryGetValue(session, out HashSet<string> keys))
             {
                 lock (keys)
-                {
                     keys.Remove(key);
-                }
+            }
+        }
+
+        /// <summary>
+        /// Clears all executed keys for a session (e.g. when the page reloads or navigates).
+        /// </summary>
+        public static void ClearSession(IBrowserSession session)
+        {
+            if (session == null)
+                return;
+            if (ExecutedKeysPerSession.TryGetValue(session, out HashSet<string> keys))
+            {
+                lock (keys)
+                    keys.Clear();
             }
         }
 
@@ -80,7 +90,8 @@ namespace xsoverlay_tweak.Utils.EventBridge
         {
             try
             {
-                session.Execute(script);
+                lock (ExecLock)
+                    session.Execute(script);
             }
             catch (Exception ex)
             {

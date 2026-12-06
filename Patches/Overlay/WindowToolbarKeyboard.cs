@@ -1,4 +1,3 @@
-using HarmonyLib;
 using System;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
@@ -17,7 +16,8 @@ namespace xsoverlay_tweak.Patches.Overlay
                 if (window._xsoKeyboardTimer) clearInterval(window._xsoKeyboardTimer);
                 window._xsoKeyboardTimer = setInterval(function() {
                     var bar = document.querySelector('.window-toolbar-bar');
-                    if (!bar) return;
+                    if (!bar)
+                        return;
 
                     if (document.getElementById('windowKeyboardButton')) {
                         clearInterval(window._xsoKeyboardTimer);
@@ -62,28 +62,27 @@ namespace xsoverlay_tweak.Patches.Overlay
 
         static WindowToolbarKeyboard()
         {
-            XConfig.WindowToolbarKeyboard?.SettingChanged += (sender, args) =>
+            XConfig.WindowToolbarKeyboard.SettingChanged += (sender, args) =>
             {
                 Logger.Info($"SettingChanged: {IsEnabled()}");
                 ApplyOrRemoveToolbarKeyboard();
             };
-        }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void CaptureToolbarOverlay(string name, BrowserOverlay __result)
-        {
-            if (string.Equals(name, "WindowToolbar", StringComparison.OrdinalIgnoreCase) && __result != null)
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
-                toolbarOverlay = __result;
-                ApplyOrRemoveToolbarKeyboard();
-            }
+                if (string.Equals(name, "WindowToolbar", StringComparison.OrdinalIgnoreCase) && overlay != null)
+                {
+                    toolbarOverlay = overlay;
+                    ApplyOrRemoveToolbarKeyboard();
+                }
+            };
         }
 
         public static void ApplyOrRemoveToolbarKeyboard()
         {
-            IBrowserSession session = toolbarOverlay.Browser;
-            if (session == null) return;
+            IBrowserSession session = toolbarOverlay?.Browser;
+            if (session == null)
+                return;
 
             bool enable = IsEnabled();
             string key = enable ? "WindowToolbarKeyboard_Inject" : "WindowToolbarKeyboard_Remove";

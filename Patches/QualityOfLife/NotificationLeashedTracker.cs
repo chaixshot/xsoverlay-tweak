@@ -51,14 +51,12 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
                 ResetState();
                 Logger.Info($"Setting changed: {XConfig.NotificationLeashedTracker.Value}");
             };
-        }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void CaptureNotificationOverlay(string name, BrowserOverlay __result)
-        {
-            if (string.Equals(name, "Notification", StringComparison.OrdinalIgnoreCase))
-                notificationOverlay = __result;
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
+            {
+                if (string.Equals(name, "Notification", StringComparison.OrdinalIgnoreCase))
+                    notificationOverlay = overlay;
+            };
         }
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "TrackReadouts")]

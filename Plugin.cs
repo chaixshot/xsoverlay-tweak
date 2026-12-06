@@ -28,6 +28,7 @@ public class Plugin
 
             harmony.CreateClassProcessor(typeof(Clicker)).Patch();
             harmony.CreateClassProcessor(typeof(XSOverlayHelper)).Patch();
+            harmony.CreateClassProcessor(typeof(BrowserRefreshMonitor)).Patch();
 
             // Cursor
             harmony.CreateClassProcessor(typeof(Patches.Cursor.CursorMovingInteractionFix)).Patch();

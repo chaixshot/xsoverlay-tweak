@@ -54,7 +54,8 @@ namespace xsoverlay_tweak.Patches.Overlay
         private static void RefreshOverlayCurve(IOverlayPresentation overlay, IOverlayContent content, Vector3 headPos, bool curved, float bias)
         {
             SurfacePlacement placement = content.Placement;
-            if (!placement.Visible) return;
+            if (!placement.Visible)
+                return;
 
             float newCurvature = 0f;
             if (curved)

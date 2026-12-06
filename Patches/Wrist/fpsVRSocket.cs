@@ -11,6 +11,7 @@ using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Wrist
 {
@@ -73,28 +74,38 @@ namespace xsoverlay_tweak.Patches.Wrist
 
             XConfig.HideInvalidBattery.SettingChanged += (sender, args) =>
             {
-                if (!IsEnabled()) return;
+                if (!IsEnabled())
+                    return;
                 ResetCachedTransform();
             };
 
             XConfig.HideBattery.SettingChanged += (sender, args) =>
             {
-                if (!IsEnabled()) return;
+                if (!IsEnabled())
+                    return;
                 ResetCachedTransform();
             };
 
             CustomAPI.OnStartStopPerformanceMonitor += (enable) =>
             {
-                if (!IsEnabled()) return;
+                if (!IsEnabled())
+                    return;
                 isPerformanceMonitor = enable;
                 ResetCachedTransform();
             };
 
             CustomAPI.OnToggleMediaPlayer += (enable, byClick) =>
             {
-                if (!IsEnabled()) return;
+                if (!IsEnabled())
+                    return;
                 isMediaPlayer = enable;
                 ResetCachedTransform();
+            };
+
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
+            {
+                if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
+                    wristOverlay = overlay;
             };
         }
 
@@ -111,14 +122,6 @@ namespace xsoverlay_tweak.Patches.Wrist
                 await Task.Delay(400);
 
             ResetCachedTransform();
-        }
-
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void CaptureWristOverlay(string name, BrowserOverlay __result)
-        {
-            if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
-                wristOverlay = __result;
         }
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "TrackWrist")]

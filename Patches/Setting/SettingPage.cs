@@ -23,27 +23,27 @@ namespace xsoverlay_tweak.Patches.Setting
 
         private static readonly Dictionary<string, IConfigEntry> ConfigMap = BuildConfigMap();
 
-        private static BrowserOverlay settingsOverlay;
-
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void CaptureSettingsBrowserOverlayOnOpen(string name, BrowserOverlay __result)
+        static SettingPage()
         {
-            if (string.Equals(name, "Settings", StringComparison.Ordinal))
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
-                settingsOverlay = __result;
-                Logger.Info("Captured Settings BrowserOverlay.");
-                TryInjectSettingJs();
-            }
+                if (string.Equals(name, "Settings", StringComparison.Ordinal))
+                {
+                    Logger.Info("Captured Settings BrowserOverlay.");
+                    TryInjectSettingJs(overlay);
+                }
+            };
         }
 
-        private static void TryInjectSettingJs()
+        private static void TryInjectSettingJs(BrowserOverlay overlay)
         {
-            IBrowserSession session = settingsOverlay.Browser;
-            if (session == null) return;
+            IBrowserSession session = overlay.Browser;
+            if (session == null)
+                return;
 
             string script = BuildInjectScript();
-            if (string.IsNullOrEmpty(script)) return;
+            if (string.IsNullOrEmpty(script))
+                return;
 
             JsExecutor.ExecuteOnce(session, "SettingPage_Inject", script, delayMs: 1000, logTag: "SettingPage");
         }

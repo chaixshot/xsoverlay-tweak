@@ -15,7 +15,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         static FocusWindowElevated()
         {
-            if (IsXSOverlayElevated()) return;
+            if (IsXSOverlayElevated())
+                return;
 
             XConfig.FocusWindowElevated.SettingChanged += (sender, args) =>
             {
@@ -41,7 +42,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         [HarmonyPostfix]
         public static void ListenForConfigChange(bool enabled)
         {
-            if (IsXSOverlayElevated()) return;
+            if (IsXSOverlayElevated())
+                return;
 
             isEditModeEnabled = enabled;
 
@@ -78,7 +80,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         private static void WinEventCallback(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
         {
-            if (hwnd == IntPtr.Zero || idObject != 0) return; // 0 == OBJID_WINDOW
+            if (hwnd == IntPtr.Zero || idObject != 0)
+                return; // 0 == OBJID_WINDOW
 
             bool isElevated = IsWindowElevated(hwnd);
             OnFocusedWindowChanged?.Invoke(isElevated);
@@ -86,7 +89,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         private static void SetupHook()
         {
-            if (hookHandle != IntPtr.Zero) return;
+            if (hookHandle != IntPtr.Zero)
+                return;
 
             hookDelegate = new WinEventDelegate(WinEventCallback);
             hookHandle = SetWinEventHook(
@@ -97,7 +101,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         private static void ShutdownHook()
         {
-            if (hookHandle == IntPtr.Zero) return;
+            if (hookHandle == IntPtr.Zero)
+                return;
 
             UnhookWinEvent(hookHandle);
             hookHandle = IntPtr.Zero;

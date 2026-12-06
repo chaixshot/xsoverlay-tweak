@@ -1,4 +1,3 @@
-using HarmonyLib;
 using System;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
@@ -14,7 +13,8 @@ namespace xsoverlay_tweak.Patches.Keyboard
 
         private const string CssJs = @"
             (function() {
-                if (!document.head) return;
+                if (!document.head)
+                    return;
                 const id = '" + StyleId + @"';
                 let style = document.getElementById(id);
                 if (!style) {
@@ -61,29 +61,27 @@ namespace xsoverlay_tweak.Patches.Keyboard
 
         static KeyboardHoldingIndicator()
         {
-            XConfig.KeyboardHoldingIndicator?.SettingChanged += (sender, args) =>
+            XConfig.KeyboardHoldingIndicator.SettingChanged += (sender, args) =>
             {
                 ApplyOrRemoveKeyboardHoldingStyle();
             };
-        }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void CaptureKeyboardOverlay(string name, BrowserOverlay __result)
-        {
-            if (string.Equals(name, "Keyboard", StringComparison.OrdinalIgnoreCase))
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
-                keyboardOverlay = __result;
-                ApplyOrRemoveKeyboardHoldingStyle();
-            }
+                if (string.Equals(name, "Keyboard", StringComparison.OrdinalIgnoreCase))
+                {
+                    keyboardOverlay = overlay;
+                    ApplyOrRemoveKeyboardHoldingStyle();
+                }
+            };
         }
 
         public static void ApplyOrRemoveKeyboardHoldingStyle()
         {
-            if (keyboardOverlay == null)
+            IBrowserSession session = keyboardOverlay?.Browser;
+            if (session == null)
                 return;
 
-            IBrowserSession session = keyboardOverlay.Browser;
             bool enable = IsEnabled();
             string key = enable ? "KeyboardHolding_Css" : "KeyboardHolding_Undo";
 

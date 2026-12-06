@@ -13,10 +13,12 @@ namespace xsoverlay_tweak.Patches.Wrist
         [HarmonyPrefix]
         public static void DeviceManager(string command, ref object body)
         {
-            if (!IsEnabled()) return;
+            if (!IsEnabled())
+                return;
 
             Devices.Clear();
-            if (command != "UpdateDeviceInformation") return;
+            if (command != "UpdateDeviceInformation")
+                return;
 
             if (IsHideEnable())
             {

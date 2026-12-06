@@ -11,7 +11,8 @@ namespace xsoverlay_tweak.Patches.Pointer
         [HarmonyPrefix]
         public static void SetPointerScale(ref float scale)
         {
-            if (!IsEnabled()) return;
+            if (!IsEnabled())
+                return;
 
             float multiplier = XConfig.PointerScaleMultiply.Value / 100f;
             scale *= multiplier;

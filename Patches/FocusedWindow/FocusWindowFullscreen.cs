@@ -14,7 +14,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         [HarmonyPostfix]
         public static void ListenForLayoutChanges(bool enabled)
         {
-            if (!IsEnabled()) return;
+            if (!IsEnabled())
+                return;
 
             if (enabled)
             {
