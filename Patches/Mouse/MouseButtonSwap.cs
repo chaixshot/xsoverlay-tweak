@@ -5,6 +5,7 @@ using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Mouse
 {
+    [HarmonyPatch]
     internal class MouseButtonSwap
     {
         private static bool isMouseSwapChecked = false;

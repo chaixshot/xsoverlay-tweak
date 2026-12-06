@@ -17,6 +17,8 @@ namespace xsoverlay_tweak.Patches.Overlay
     [HarmonyPatch]
     internal class WindowToolbarGesture
     {
+        private static bool isisPrepared = false;
+
         private static readonly FieldInfo CaptureField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "capture");
         private static readonly FieldInfo DesktopsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "desktops");
         private static PropertyInfo sourcePropCache;
@@ -35,8 +37,13 @@ namespace xsoverlay_tweak.Patches.Overlay
         private static BrowserOverlay toolbarOverlay;
         private static bool scrollWasActiveLastFrame;
 
-        static WindowToolbarGesture()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
                 if (string.Equals(name, "WindowToolbar", StringComparison.OrdinalIgnoreCase))

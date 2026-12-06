@@ -1,3 +1,4 @@
+using HarmonyLib;
 using System;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
@@ -6,8 +7,11 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Keyboard
 {
+    [HarmonyPatch]
     internal class KeyboardHoldingIndicator
     {
+        private static bool isisPrepared = false;
+
         private const string StyleId = "KeyboardHoldingIndicator";
         private static BrowserOverlay keyboardOverlay;
 
@@ -59,8 +63,13 @@ namespace xsoverlay_tweak.Patches.Keyboard
                 }
             })();";
 
-        static KeyboardHoldingIndicator()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             XConfig.KeyboardHoldingIndicator.SettingChanged += (sender, args) =>
             {
                 ApplyOrRemoveKeyboardHoldingStyle();

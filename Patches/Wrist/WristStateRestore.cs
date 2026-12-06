@@ -11,8 +11,15 @@ namespace xsoverlay_tweak.Patches.Wrist
     [HarmonyPatch]
     internal class WristStateRestore
     {
-        static WristStateRestore()
+        private static bool isisPrepared = false;
+
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             CustomAPI.OnStartStopPerformanceMonitor += (enable) =>
             {
                 if (!IsEnabled())

@@ -10,6 +10,7 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Haptic
 {
+    [HarmonyPatch]
     internal class StickyKeyHaptic
     {
         private static TrackedRole? lastClickHand;

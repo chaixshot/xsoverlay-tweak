@@ -11,6 +11,7 @@ using xsoverlay_tweak.Patches.Mouse;
 
 namespace xsoverlay_tweak.Patches.Cursor
 {
+    [HarmonyPatch]
     internal class CursorMovingInteractionFix
     {
         [DllImport("user32.dll")]

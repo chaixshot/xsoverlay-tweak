@@ -1,3 +1,4 @@
+using HarmonyLib;
 using System;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
@@ -6,8 +7,11 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.QualityOfLife
 {
+    [HarmonyPatch]
     internal class WebViewWiderScroll
     {
+        private static bool isisPrepared = false;
+
         private const string StyleId = "xso-tweak-scrollbar";
         private static BrowserOverlay settingsOverlay;
 
@@ -37,8 +41,13 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
                 }
             })();";
 
-        static WebViewWiderScroll()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             XConfig.WebViewWiderScroll.SettingChanged += (sender, args) =>
             {
                 ApplyOrRemoveWiderScroll();

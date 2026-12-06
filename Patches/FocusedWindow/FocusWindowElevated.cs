@@ -5,16 +5,24 @@ using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
 {
+    [HarmonyPatch]
     internal class FocusWindowElevated
     {
+        private static bool isPrepared = false;
+
         private static IntPtr hookHandle;
         private static WinEventDelegate hookDelegate;
         private static bool isEditModeEnabled;
 
         private static event Action<bool> OnFocusedWindowChanged;
 
-        static FocusWindowElevated()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isPrepared)
+                return;
+            isPrepared = true;
+
             if (IsXSOverlayElevated())
                 return;
 

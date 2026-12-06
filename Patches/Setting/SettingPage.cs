@@ -17,14 +17,21 @@ namespace xsoverlay_tweak.Patches.Setting
     [HarmonyPatch]
     internal class SettingPage
     {
+        private static bool isisPrepared = false;
+
         private const string SettingPrefix = "XSOverlayTweak.";
         private const string SettingResourceName = "xsoverlay_tweak.Patches.Setting.setting.js";
         private const string GitHubRepoUrl = "https://github.com/chaixshot/xsoverlay-tweak";
 
         private static readonly Dictionary<string, IConfigEntry> ConfigMap = BuildConfigMap();
 
-        static SettingPage()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
                 if (string.Equals(name, "Settings", StringComparison.Ordinal))

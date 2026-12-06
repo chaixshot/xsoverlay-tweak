@@ -1,3 +1,4 @@
+using HarmonyLib;
 using System;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
@@ -7,10 +8,12 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
+    [HarmonyPatch]
     internal class WindowToolbarKeyboard
     {
-        private static BrowserOverlay toolbarOverlay;
+        private static bool isisPrepared = false;
 
+        private static BrowserOverlay toolbarOverlay;
         private const string ScriptInject = @"
             (function() {
                 if (window._xsoKeyboardTimer) clearInterval(window._xsoKeyboardTimer);
@@ -60,8 +63,13 @@ namespace xsoverlay_tweak.Patches.Overlay
                 if (btn) btn.remove();
             })();";
 
-        static WindowToolbarKeyboard()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             XConfig.WindowToolbarKeyboard.SettingChanged += (sender, args) =>
             {
                 Logger.Info($"SettingChanged: {IsEnabled()}");

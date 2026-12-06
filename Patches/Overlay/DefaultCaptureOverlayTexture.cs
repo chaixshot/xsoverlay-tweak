@@ -9,6 +9,7 @@ using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
+    [HarmonyPatch]
     internal class DefaultCaptureOverlayTexture
     {
         private static readonly FieldInfo SurfaceField = AccessTools.Field(typeof(DesktopOverlay), "surface");

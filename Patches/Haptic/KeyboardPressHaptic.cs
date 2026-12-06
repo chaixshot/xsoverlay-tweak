@@ -8,6 +8,7 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Haptic
 {
+    [HarmonyPatch]
     internal class KeyboardPressHaptic
     {
         private static TrackedRole? lastClickHand;

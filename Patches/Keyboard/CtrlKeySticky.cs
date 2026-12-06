@@ -6,6 +6,7 @@ using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Keyboard
 {
+    [HarmonyPatch]
     internal class CtrlKeySticky
     {
         [HarmonyPatch(typeof(WindowsKeyboardLayout), nameof(WindowsKeyboardLayout.GetKeyboardLayoutInfo), [typeof(string), typeof(int), typeof(bool), typeof(nint)])]

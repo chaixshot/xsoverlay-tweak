@@ -12,6 +12,8 @@ namespace xsoverlay_tweak.Utils
     [HarmonyPatch]
     internal class CustomAPI
     {
+        private static bool isisPrepared = false;
+
         public static event Action<bool, bool> OnToggleMediaPlayer;
         public static event Action<bool> OnStartStopPerformanceMonitor;
 
@@ -30,8 +32,13 @@ namespace xsoverlay_tweak.Utils
             public bool ByClick { get; set; }
         }
 
-        static CustomAPI()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
                 if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))

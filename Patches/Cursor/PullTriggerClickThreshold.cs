@@ -8,6 +8,7 @@ using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Cursor
 {
+    [HarmonyPatch]
     internal class PullTriggerClickThreshold
     {
         private static readonly FieldInfo ThresholdField = AccessTools.Field(typeof(XConfig), nameof(XConfig.PullTriggerClickThreshold));

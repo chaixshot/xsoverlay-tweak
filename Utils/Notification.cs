@@ -6,6 +6,7 @@ using System.Text.Json;
 
 namespace xsoverlay_tweak.Utils
 {
+    [HarmonyPatch]
     internal class Notification
     {
         private static object hostCommandsInstance;

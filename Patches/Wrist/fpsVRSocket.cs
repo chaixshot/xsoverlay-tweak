@@ -18,6 +18,8 @@ namespace xsoverlay_tweak.Patches.Wrist
     [HarmonyPatch]
     internal class fpsVRSocket
     {
+        private static bool isisPrepared = false;
+
         public enum SocketPosition
         {
             Off = 0,
@@ -63,9 +65,13 @@ namespace xsoverlay_tweak.Patches.Wrist
         private static bool isMediaPlayer;
         private static bool isEditMode;
 
-
-        static fpsVRSocket()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             XConfig.fpsVRSocket.SettingChanged += (sender, args) =>
             {
                 ResetCachedTransform();

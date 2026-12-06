@@ -11,6 +11,7 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
+    [HarmonyPatch]
     internal class OverlayCurveAutoRefresh
     {
         private static readonly FieldInfo DesktopsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "desktops");

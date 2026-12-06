@@ -8,6 +8,7 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Haptic
 {
+    [HarmonyPatch]
     internal class GrabHaptic
     {
         private static bool wasHeldByPointerHand;

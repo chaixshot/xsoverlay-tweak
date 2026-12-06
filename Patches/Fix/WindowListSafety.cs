@@ -6,6 +6,7 @@ using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Fix
 {
+    [HarmonyPatch]
     internal class WindowListSafety
     {
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "WindowList")]

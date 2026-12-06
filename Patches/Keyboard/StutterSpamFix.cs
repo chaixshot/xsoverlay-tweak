@@ -3,10 +3,10 @@ using System.Diagnostics;
 using System.Text.Json;
 using XSOverlay.Keyboard.Input;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Keyboard
 {
+    [HarmonyPatch]
     internal class StutterSpamFix
     {
         private static long lastKeyboardEventTicks = 0;

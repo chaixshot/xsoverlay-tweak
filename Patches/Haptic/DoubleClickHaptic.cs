@@ -9,6 +9,7 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Haptic
 {
+    [HarmonyPatch]
     internal class DoubleClickHaptic
     {
         private static bool subscribed = false;

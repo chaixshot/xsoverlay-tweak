@@ -4,13 +4,21 @@ using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Mouse
 {
+    [HarmonyPatch]
     internal class PhysicalMouseDetector
     {
+        private static bool isPrepared = false;
+
         public static bool IsPhysicalMovement = false;
         public static readonly MouseInputDetector mouseDetector = new();
 
-        static PhysicalMouseDetector()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isPrepared)
+                return;
+            isPrepared = true;
+
             mouseDetector.PhysicalMouseMoved += (x, y) =>
             {
                 if (IsEnabled())

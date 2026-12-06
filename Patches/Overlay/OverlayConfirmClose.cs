@@ -4,6 +4,7 @@ using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
+    [HarmonyPatch]
     internal class OverlayConfirmClose
     {
         private static long lastClickTick = 0;

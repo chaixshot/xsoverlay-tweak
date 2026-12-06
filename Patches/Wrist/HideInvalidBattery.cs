@@ -5,6 +5,7 @@ using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Wrist
 {
+    [HarmonyPatch]
     internal class HideInvalidBattery
     {
         public static List<JsonObject> Devices = [];

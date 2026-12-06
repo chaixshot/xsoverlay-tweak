@@ -8,6 +8,7 @@ using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
+    [HarmonyPatch]
     internal class TwoHandedMode
     {
         private class PointerData

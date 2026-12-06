@@ -10,6 +10,7 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Cursor
 {
+    [HarmonyPatch]
     internal class DoubleClickConfirm
     {
         [DllImport("user32.dll")]

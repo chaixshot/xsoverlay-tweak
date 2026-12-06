@@ -22,6 +22,8 @@ namespace xsoverlay_tweak.Patches.Overlay
     [HarmonyPatch]
     internal class OverlayAttachSmooth
     {
+        private static bool isisPrepared = false;
+
         public class SmoothData
         {
             public Matrix4x4 SmoothedMatrix;
@@ -78,8 +80,13 @@ namespace xsoverlay_tweak.Patches.Overlay
         private static readonly MethodInfo WindowsMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "Windows");
         private static readonly MethodInfo HostCommandsReplyMethod = AccessTools.Method(AccessTools.TypeByName("XSOverlay.App.HostCommands"), "Reply", [typeof(string), typeof(string), typeof(object), typeof(string), typeof(string)]);
 
-        static OverlayAttachSmooth()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
                 if (IsEnabled() && string.Equals(name, "WindowSettings", StringComparison.OrdinalIgnoreCase))

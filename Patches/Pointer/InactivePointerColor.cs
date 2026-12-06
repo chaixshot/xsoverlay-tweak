@@ -1,4 +1,5 @@
 using HarmonyLib;
+using System;
 using System.Numerics;
 using System.Reflection;
 using XSOverlay.Overlays.Content;
@@ -14,9 +15,12 @@ namespace xsoverlay_tweak.Patches.Pointer
     internal class InactivePointerColor
     {
         private static readonly PropertyInfo PointerAccentProp = AccessTools.Property(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "PointerAccent");
+        private static readonly FastInvokeHandler GetPointerAccent = HarmonyLib.MethodInvoker.GetHandler(PointerAccentProp.GetGetMethod(true));
+        private static readonly FastInvokeHandler SetPointerAccent = HarmonyLib.MethodInvoker.GetHandler(PointerAccentProp.GetSetMethod(true));
 
         private static Vector3 originalAccentColor;
         private static TrackedRole lastActiveRole = TrackedRole.RightHand;
+
 
         [HarmonyPatch(typeof(ControllerPointer), "Update")]
         [HarmonyPrefix]
@@ -36,7 +40,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             if (!IsEnabled())
                 return;
 
-            originalAccentColor = (Vector3)PointerAccentProp.GetValue(__instance);
+            originalAccentColor = (Vector3)GetPointerAccent(__instance);
 
             bool isActiveHand = (lastActiveRole == pointer.Hand);
 
@@ -53,7 +57,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             if (PhysicalMouseDetector.IsPhysicalMovement && !isKeyboard)
                 targetColor = new Vector3(0.5f, 0.5f, 0.5f); // Gray
 
-            PointerAccentProp.SetValue(__instance, targetColor);
+            SetPointerAccent(__instance, targetColor);
         }
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
@@ -63,7 +67,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             if (!IsEnabled())
                 return;
 
-            PointerAccentProp.SetValue(__instance, originalAccentColor);
+            SetPointerAccent(__instance, originalAccentColor);
         }
 
         private static bool IsEnabled()

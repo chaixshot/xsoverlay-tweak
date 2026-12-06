@@ -11,6 +11,7 @@ using xsoverlay_tweak.Patches.Cursor;
 
 namespace xsoverlay_tweak.Utils.EventBridge
 {
+    [HarmonyPatch]
     internal class Clicker
     {
         private class ClickState

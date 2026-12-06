@@ -8,6 +8,7 @@ using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
 {
+    [HarmonyPatch]
     internal class FocusWindowHang
     {
         private static IntPtr hookHandle;

@@ -6,6 +6,7 @@ using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
 {
+    [HarmonyPatch]
     internal class FocusWindowFullscreen
     {
         private static IntPtr lastWindow = IntPtr.Zero; // Keeps track of the window we minimized so we can bring it back

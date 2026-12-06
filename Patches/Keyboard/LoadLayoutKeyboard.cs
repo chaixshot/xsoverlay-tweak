@@ -11,6 +11,7 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Keyboard
 {
+    [HarmonyPatch]
     internal class LoadLayoutKeyboard
     {
         private static bool isInitialized = false;

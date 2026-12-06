@@ -12,8 +12,11 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.QualityOfLife
 {
+    [HarmonyPatch]
     internal class NotificationLeashedTracker
     {
+        private static bool isisPrepared = false;
+
         private static readonly Type WorkspaceType = AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace");
         private static readonly PropertyInfo NotificationDisplayedProp = AccessTools.Property(WorkspaceType, "NotificationDisplayed");
 
@@ -44,8 +47,13 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
         private static BrowserOverlay notificationOverlay;
 
 
-        static NotificationLeashedTracker()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             XConfig.NotificationLeashedTracker.SettingChanged += (sender, args) =>
             {
                 ResetState();
