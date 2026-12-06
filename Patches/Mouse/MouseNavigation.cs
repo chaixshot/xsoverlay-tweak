@@ -153,27 +153,33 @@ namespace xsoverlay_tweak.Patches.Mouse
             {
                 string actionsPaths = Path.Combine(AppContext.BaseDirectory, "..", "..", "XSOverlay_Data", "StreamingAssets", "SteamVR", "actions.json");
                 string filePath = Path.GetFullPath(actionsPaths);
+                if (!File.Exists(filePath))
+                    return;
+
                 string json = File.ReadAllText(filePath);
 
                 if (JsonNode.Parse(json) is not JsonObject root)
+                    return;
+
+                string[] paths = ["/actions/xsoverlay/in/MouseBack", "/actions/xsoverlay/in/MouseForward"];
+                string[] labels = ["Mouse Back", "Mouse Forward"];
+
+                if (AreActionsAndLocalizationsExist(root, paths))
                     return;
 
                 JsonArray localization = root["localization"] as JsonArray;
                 JsonObject langObject = (localization?.Count > 0 ? localization[0] as JsonObject : null);
 
                 bool modified = false;
-                string[] paths = ["/actions/xsoverlay/in/MouseBack", "/actions/xsoverlay/in/MouseForward"];
-                string[] labels = ["Mouse Back", "Mouse Forward"];
-
                 for (int i = 0; i < paths.Length; i++)
                 {
                     string path = paths[i];
                     string label = labels[i];
 
-                    if (root["actions"] is JsonArray actions)
+                    if (root["actions"] is JsonArray actionsArr)
                     {
                         bool exists = false;
-                        foreach (var node in actions)
+                        foreach (var node in actionsArr)
                         {
                             if (node is JsonObject obj && obj["name"]?.ToString() == path)
                             {
@@ -183,7 +189,7 @@ namespace xsoverlay_tweak.Patches.Mouse
                         }
                         if (!exists)
                         {
-                            actions.Add(new JsonObject
+                            actionsArr.Add(new JsonObject
                             {
                                 ["name"] = path,
                                 ["type"] = "boolean",
@@ -207,6 +213,57 @@ namespace xsoverlay_tweak.Patches.Mouse
             {
                 Logger.Error(ex, "Failed applying SteamVR action binding");
             }
+        }
+
+        private static bool AreActionsAndLocalizationsExist(JsonObject root, string[] paths)
+        {
+            JsonArray localization = root["localization"] as JsonArray;
+            JsonObject langObject = (localization?.Count > 0 ? localization[0] as JsonObject : null);
+
+            bool hasAllActions = true;
+            if (root["actions"] is JsonArray actions)
+            {
+                foreach (string path in paths)
+                {
+                    bool exists = false;
+                    foreach (var node in actions)
+                    {
+                        if (node is JsonObject obj && obj["name"]?.ToString() == path)
+                        {
+                            exists = true;
+                            break;
+                        }
+                    }
+                    if (!exists)
+                    {
+                        hasAllActions = false;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                hasAllActions = false;
+            }
+
+            bool hasAllLocalizations = true;
+            if (langObject != null)
+            {
+                foreach (string path in paths)
+                {
+                    if (langObject[path] == null)
+                    {
+                        hasAllLocalizations = false;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                hasAllLocalizations = false;
+            }
+
+            return hasAllActions && hasAllLocalizations;
         }
 
         private static bool IsEnabled()
