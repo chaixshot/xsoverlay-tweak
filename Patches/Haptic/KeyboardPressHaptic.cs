@@ -34,10 +34,13 @@ namespace xsoverlay_tweak.Patches.Haptic
 
             float strength = Math.Clamp(XConfig.KeyboardPressHaptic.Value / 100f, 0f, 1f) * XSOverlayHelper.Settings.HapticsStrength;
 
-            if (lastClickDevice != null && lastClickDevice.Value > 0)
-                HapticFeedback.PulseDevice(XSOverlayHelper.Runtime, lastClickDevice.Value, 10000, strength);
-            else if (lastClickHand != null)
-                HapticFeedback.Pulse(XSOverlayHelper.Runtime, lastClickHand.Value, 10000, strength);
+            TrackedRole hand = lastClickHand ?? ActiveHandMonitor.ActivePointer?.Hand ?? ActiveHandMonitor.ActiveHand;
+            uint? device = lastClickDevice ?? ActiveHandMonitor.ActivePointer?.ClickHapticDevice;
+
+            if (device != null && device.Value > 0)
+                HapticFeedback.PulseDevice(XSOverlayHelper.Runtime, device.Value, 10000, strength);
+            else
+                HapticFeedback.Pulse(XSOverlayHelper.Runtime, hand, 10000, strength);
         }
 
         private static bool IsEnabled()

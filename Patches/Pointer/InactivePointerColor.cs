@@ -1,13 +1,12 @@
 using HarmonyLib;
-using System;
 using System.Numerics;
 using System.Reflection;
 using XSOverlay.Overlays.Content;
 using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Overlays.Interaction;
-using XSOverlay.XR;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Patches.Mouse;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
@@ -19,30 +18,17 @@ namespace xsoverlay_tweak.Patches.Pointer
         private static readonly FastInvokeHandler SetPointerAccent = HarmonyLib.MethodInvoker.GetHandler(PointerAccentProp.GetSetMethod(true));
 
         private static Vector3 originalAccentColor;
-        private static TrackedRole lastActiveRole = TrackedRole.RightHand;
-
-
-        [HarmonyPatch(typeof(ControllerPointer), "Update")]
-        [HarmonyPrefix]
-        public static void TrackTriggerPress(ControllerPointer __instance, IXrRuntime runtime, bool unified)
-        {
-            string actionName = (__instance.Hand == TrackedRole.LeftHand) ? "/actions/xsoverlay/in/TriggerDepthLeft" : "/actions/xsoverlay/in/TriggerDepthRight";
-            ActionValue triggerAction = runtime.GetAction(actionName, unified ? null : new TrackedRole?(__instance.Hand));
-
-            if (triggerAction.Active && triggerAction.Value.X > 0.3f)
-                lastActiveRole = __instance.Hand;
-        }
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
         [HarmonyPrefix]
         public static void SetPointerAndLaserAccentColor(object __instance, ControllerPointer pointer)
         {
-            if (!IsEnabled())
+            if (!IsEnabled() || pointer == null)
                 return;
 
             originalAccentColor = (Vector3)GetPointerAccent(__instance);
 
-            bool isActiveHand = (lastActiveRole == pointer.Hand);
+            bool isActiveHand = ActiveHandMonitor.IsActiveHand(pointer);
 
             IOverlayContent target = pointer.Hovered ?? pointer.VisualTarget;
             bool isKeyboard = (target is BrowserOverlay browser && browser.IsKeyboard);

@@ -7,6 +7,7 @@ using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
@@ -18,32 +19,22 @@ namespace xsoverlay_tweak.Patches.Pointer
         private static readonly FieldInfo CursorsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "cursors");
         private static readonly FieldInfo LasersField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "lasers");
 
-        private static readonly Dictionary<object, TrackedRole> pointerArtworkRoles = [];
-        private static readonly Dictionary<object, TrackedRole> pointerLaserRoles = [];
-        private static TrackedRole lastActiveRole = TrackedRole.RightHand;
-
-        [HarmonyPatch(typeof(ControllerPointer), "Update")]
-        [HarmonyPrefix]
-        public static void TrackTriggerPress(ControllerPointer __instance, IXrRuntime runtime, bool unified)
-        {
-            string actionName = (__instance.Hand == TrackedRole.LeftHand) ? "/actions/xsoverlay/in/TriggerDepthLeft" : "/actions/xsoverlay/in/TriggerDepthRight";
-            ActionValue triggerAction = runtime.GetAction(actionName, unified ? null : new TrackedRole?(__instance.Hand));
-
-            if (triggerAction.Active && triggerAction.Value.X > 0.3f)
-                lastActiveRole = __instance.Hand;
-        }
+        private static readonly Dictionary<object, ControllerPointer> pointerArtworkPointers = [];
+        private static readonly Dictionary<object, ControllerPointer> pointerLaserPointers = [];
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
         [HarmonyPrefix]
         public static void TrackPointerRoles(object __instance, ControllerPointer pointer)
         {
+            if (pointer == null) return;
+
             if (CursorsField?.GetValue(__instance) is IDictionary cursorsDict && cursorsDict.Contains(pointer.Hand))
             {
                 object pa = cursorsDict[pointer.Hand];
                 if (pa != null)
                 {
-                    lock (pointerArtworkRoles)
-                        pointerArtworkRoles[pa] = pointer.Hand;
+                    lock (pointerArtworkPointers)
+                        pointerArtworkPointers[pa] = pointer;
                 }
             }
 
@@ -52,8 +43,8 @@ namespace xsoverlay_tweak.Patches.Pointer
                 object laser = lasersDict[pointer.Hand];
                 if (laser != null)
                 {
-                    lock (pointerLaserRoles)
-                        pointerLaserRoles[laser] = pointer.Hand;
+                    lock (pointerLaserPointers)
+                        pointerLaserPointers[laser] = pointer;
                 }
             }
         }
@@ -65,20 +56,13 @@ namespace xsoverlay_tweak.Patches.Pointer
             if (!IsEnabled())
                 return;
 
-            TrackedRole role = TrackedRole.RightHand;
-            lock (pointerArtworkRoles)
+            ControllerPointer pointer = null;
+            lock (pointerArtworkPointers)
             {
-                foreach (var kvp in pointerArtworkRoles)
-                {
-                    if (ReferenceEquals(kvp.Key, __instance))
-                    {
-                        role = kvp.Value;
-                        break;
-                    }
-                }
+                pointerArtworkPointers.TryGetValue(__instance, out pointer);
             }
 
-            bool isActiveHand = (lastActiveRole == role);
+            bool isActiveHand = pointer != null ? ActiveHandMonitor.IsActiveHand(pointer) : true;
             bool isKeyboard = (target is BrowserOverlay browser && browser.IsKeyboard);
 
             if (!isActiveHand && !isKeyboard)
@@ -102,20 +86,13 @@ namespace xsoverlay_tweak.Patches.Pointer
             if (!IsEnabled() || !visible)
                 return;
 
-            TrackedRole role = TrackedRole.RightHand;
-            lock (pointerLaserRoles)
+            ControllerPointer pointer = null;
+            lock (pointerLaserPointers)
             {
-                foreach (var kvp in pointerLaserRoles)
-                {
-                    if (ReferenceEquals(kvp.Key, __instance))
-                    {
-                        role = kvp.Value;
-                        break;
-                    }
-                }
+                pointerLaserPointers.TryGetValue(__instance, out pointer);
             }
 
-            bool isActiveHand = (lastActiveRole == role);
+            bool isActiveHand = pointer != null ? ActiveHandMonitor.IsActiveHand(pointer) : true;
             if (!isActiveHand)
             {
                 if (BeamField.GetValue(__instance) is SpriteOverlay beam)

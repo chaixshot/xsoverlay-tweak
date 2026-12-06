@@ -51,6 +51,9 @@ namespace xsoverlay_tweak.Patches.Cursor
 
                 if (isDoubleClickWin || isDoubleClickXSO)
                 {
+                    if (instance?.InteractionTarget?.Input is XSOverlay.Platform.IDesktopMouseTarget desktopMouse)
+                        desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, (int)lastDesktopCoordinates.X, (int)lastDesktopCoordinates.Y, XSOverlay.Platform.MouseButton.Left);
+
                     if (isDoubleClickWin)
                         Task.Run(async () =>
                         {
