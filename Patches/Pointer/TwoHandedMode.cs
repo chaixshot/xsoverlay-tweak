@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Overlays.Interaction;
 using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Patches.Fix;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
@@ -18,7 +19,6 @@ namespace xsoverlay_tweak.Patches.Pointer
 
         private static readonly ConditionalWeakTable<ControllerPointer, PointerData> PointerDictionary = [];
         private static readonly FieldInfo DesktopOwnerField = AccessTools.Field(typeof(ControllerPointer), "desktopOwner");
-        private static readonly FieldInfo PrimaryField = AccessTools.Field(typeof(DesktopPointerOwnership), "primary");
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
         [HarmonyPostfix]
@@ -38,7 +38,7 @@ namespace xsoverlay_tweak.Patches.Pointer
                         if (Vector3.Distance(hitPoint, data.LastRayHitPoint) > 0.01f)
                         {
                             data.LastRayHitPoint = hitPoint;
-                            PrimaryField?.SetValue(owner, pointer);
+                            CursorJump.SnapAndTransferOwnership(owner, pointer);
                         }
                     }
                 }
@@ -51,7 +51,7 @@ namespace xsoverlay_tweak.Patches.Pointer
         {
             if (!IsEnabled()) return true;
 
-            PrimaryField?.SetValue(__instance, hand);
+            CursorJump.SnapAndTransferOwnership(__instance, hand);
 
             __result = true;
             return false;
