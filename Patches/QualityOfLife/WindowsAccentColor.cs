@@ -11,7 +11,7 @@ using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.QualityOfLife
 {
-    [HarmonyPatch(typeof(SettingsStore))]
+    [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore))]
     [SupportedOSPlatform("windows")]
     internal partial class WindowsAccentColor
     {

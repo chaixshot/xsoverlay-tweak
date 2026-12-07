@@ -10,12 +10,12 @@ namespace xsoverlay_tweak.Patches.Keyboard
     [HarmonyPatch]
     internal class KeyboardHoldingIndicator
     {
-        private static bool isisPrepared = false;
+        private static bool isPrepared = false;
 
         private const string StyleId = "KeyboardHoldingIndicator";
         private static BrowserOverlay keyboardOverlay;
 
-        private const string CssJs = @"
+        private const string ScriptInject = @"
             (function() {
                 if (!document.head)
                     return;
@@ -55,7 +55,7 @@ namespace xsoverlay_tweak.Patches.Keyboard
                 `;
             })();";
 
-        private const string UndoJs = @"
+        private const string ScriptRemove = @"
             (function() {
                 const style = document.getElementById('" + StyleId + @"');
                 if (style) {
@@ -66,9 +66,9 @@ namespace xsoverlay_tweak.Patches.Keyboard
         [HarmonyPrepare]
         public static void Prepare()
         {
-            if (isisPrepared)
+            if (isPrepared)
                 return;
-            isisPrepared = true;
+            isPrepared = true;
 
             XConfig.KeyboardHoldingIndicator.SettingChanged += (sender, args) =>
             {
@@ -92,14 +92,12 @@ namespace xsoverlay_tweak.Patches.Keyboard
                 return;
 
             bool enable = IsEnabled();
-            string key = enable ? "KeyboardHolding_Css" : "KeyboardHolding_Undo";
-
             if (enable)
                 JsExecutor.ResetKey(session, "KeyboardHolding_Undo");
             else
                 JsExecutor.ResetKey(session, "KeyboardHolding_Css");
 
-            string script = enable ? CssJs : UndoJs;
+            string script = enable ? ScriptInject : ScriptRemove;
             JsExecutor.Execute(session, script, delayMs: 500, logTag: "KeyboardHoldingIndicator");
         }
 

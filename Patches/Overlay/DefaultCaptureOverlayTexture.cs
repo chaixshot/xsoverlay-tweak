@@ -14,7 +14,7 @@ namespace xsoverlay_tweak.Patches.Overlay
     {
         private static readonly FieldInfo SurfaceField = AccessTools.Field(typeof(DesktopOverlay), "surface");
 
-        [HarmonyPatch(typeof(DesktopOverlay), MethodType.Constructor, [typeof(ICaptureStream), typeof(IXrSurface), typeof(IInputTarget), typeof(SurfacePlacement)])]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Content.Desktop.DesktopOverlay), MethodType.Constructor, [typeof(ICaptureStream), typeof(IXrSurface), typeof(IInputTarget), typeof(SurfacePlacement)])]
         [HarmonyPostfix]
         public static void SetWhiteTextureOnDesktopOverlayConstructor(DesktopOverlay __instance)
         {

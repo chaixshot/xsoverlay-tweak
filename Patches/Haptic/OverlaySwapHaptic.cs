@@ -14,7 +14,7 @@ namespace xsoverlay_tweak.Patches.Haptic
     {
         private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
 
-        [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "MoveHover")]
         [HarmonyPrefix]
         public static void PlayHapticOnOverlaySwap(ControllerPointer __instance, IOverlayContent target)
         {

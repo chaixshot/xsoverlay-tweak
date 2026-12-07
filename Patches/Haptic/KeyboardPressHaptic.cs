@@ -14,7 +14,7 @@ namespace xsoverlay_tweak.Patches.Haptic
         private static TrackedRole? lastClickHand;
         private static uint? lastClickDevice;
 
-        [HarmonyPatch(typeof(ControllerPointer), "Deliver")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "Deliver")]
         [HarmonyPrefix]
         public static void RecordClickingPointer(ControllerPointer __instance, string phase)
         {
@@ -25,9 +25,9 @@ namespace xsoverlay_tweak.Patches.Haptic
             }
         }
 
-        [HarmonyPatch(typeof(VirtualKeyboard), nameof(VirtualKeyboard.Send))]
+        [HarmonyPatch(typeof(XSOverlay.Keyboard.Input.VirtualKeyboard), nameof(XSOverlay.Keyboard.Input.VirtualKeyboard.Send))]
         [HarmonyPostfix]
-        public static async void PlayHapticOnKeyboardSendAsync()
+        public static async void PlayHapticOnKeyboardSend()
         {
             if (!IsEnabled())
                 return;

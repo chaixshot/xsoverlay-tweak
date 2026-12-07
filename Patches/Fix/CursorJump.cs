@@ -18,7 +18,7 @@ namespace xsoverlay_tweak.Patches.Fix
         private static readonly MethodInfo LoseDesktopControlMethod = AccessTools.Method(typeof(ControllerPointer), "LoseDesktopControl");
         private static readonly FieldInfo PrimaryField = AccessTools.Field(typeof(DesktopPointerOwnership), "primary");
 
-        [HarmonyPatch(typeof(DesktopPointerOwnership), "TakePress")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.DesktopPointerOwnership), "TakePress")]
         [HarmonyPrefix]
         public static void OnTakePressPrefix(DesktopPointerOwnership __instance, ControllerPointer hand)
         {

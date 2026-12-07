@@ -13,7 +13,7 @@ namespace xsoverlay_tweak.Utils
         private const string GitHubReleasesUrl = $"https://github.com/{repo}/releases";
         private const string GitHubLatestReleaseApi = $"https://api.github.com/repos/{repo}/releases/latest";
 
-        private static async Task<string> GetLatestVersionAsync()
+        private static async Task<string> GetLatestVersion()
         {
             using HttpClient client = new()
             {
@@ -37,7 +37,7 @@ namespace xsoverlay_tweak.Utils
             string latestVersion;
             try
             {
-                latestVersion = await GetLatestVersionAsync();
+                latestVersion = await GetLatestVersion();
             }
             catch (Exception ex)
             {

@@ -22,7 +22,7 @@ namespace xsoverlay_tweak.Patches.Overlay
     [HarmonyPatch]
     internal class OverlayAttachSmooth
     {
-        private static bool isisPrepared = false;
+        private static bool isPrepared = false;
 
         public class SmoothData
         {
@@ -84,9 +84,9 @@ namespace xsoverlay_tweak.Patches.Overlay
         [HarmonyPrepare]
         public static void Prepare()
         {
-            if (isisPrepared)
+            if (isPrepared)
                 return;
-            isisPrepared = true;
+            isPrepared = true;
 
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
@@ -95,7 +95,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             };
         }
 
-        [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "MoveHover")]
         [HarmonyPrefix]
         public static void TrackControllerPointerHoveredOverlays(ControllerPointer __instance, IOverlayContent target)
         {
@@ -186,7 +186,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             return (dot > 0.999999f) ? 0f : (MathF.Acos(dot) * 2f * (180f / MathF.PI));
         }
 
-        [HarmonyPatch(typeof(LayoutStore), nameof(LayoutStore.Save))]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Layouts.LayoutStore), nameof(XSOverlay.Overlays.Layouts.LayoutStore.Save))]
         [HarmonyPrefix]
         public static void SaveLayoutSmoothDataToSurfaceAttributes(OverlayLayout layout)
         {
@@ -206,7 +206,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             }
         }
 
-        [HarmonyPatch(typeof(LayoutStore), nameof(LayoutStore.Select))]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Layouts.LayoutStore), nameof(XSOverlay.Overlays.Layouts.LayoutStore.Select))]
         [HarmonyPostfix]
         public static void LoadLayoutSmoothDataFromSurfaceAttributes(OverlayLayout __result)
         {
@@ -665,7 +665,7 @@ namespace xsoverlay_tweak.Patches.Overlay
             }
         }
 
-        [HarmonyPatch(typeof(WindowSpace), "OnDevice")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Tracking.WindowSpace), nameof(XSOverlay.Overlays.Tracking.WindowSpace.OnDevice))]
         [HarmonyPrefix]
         public static bool ApplySmoothOverlayTransformOnDevice(SurfacePlacement placement, Matrix4x4 offset, TrackedPose parent, ref SurfacePlacement __result)
         {

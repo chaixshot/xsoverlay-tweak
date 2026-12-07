@@ -16,7 +16,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
         public static event Action<bool> OnToggleLayoutMode;
 
 
-        [HarmonyPatch(typeof(SettingsStore), MethodType.Constructor, [typeof(string)])]
+        [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore), MethodType.Constructor, [typeof(string)])]
         [HarmonyPostfix]
         public static void OnSettingsStoreCreated(SettingsStore __instance)
         {

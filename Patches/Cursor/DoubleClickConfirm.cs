@@ -21,7 +21,6 @@ namespace xsoverlay_tweak.Patches.Cursor
         [DllImport("user32.dll")]
         private static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, int dwExtraInfo);
 
-
         private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
         private const uint MOUSEEVENTF_LEFTUP = 0x0004;
         private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
@@ -30,19 +29,18 @@ namespace xsoverlay_tweak.Patches.Cursor
         private const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
 
         private static Vector2 lastDesktopCoordinates = Vector2.Zero;
-        private static bool subscribed = false;
+        private static bool isPrepared = false;
 
         private static bool isLoading = false;
         private static bool isCheckmark = false;
         private static float loadProgress = 0f;
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "PrepareStartup")]
-        [HarmonyPostfix]
-        public static void Init()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
-            if (subscribed)
+            if (isPrepared)
                 return;
-            subscribed = true;
+            isPrepared = true;
 
             Clicker.OnClick += (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool holdingTouch, bool isDoubleClickWin, bool isDoubleClickXSO) =>
             {
@@ -69,7 +67,7 @@ namespace xsoverlay_tweak.Patches.Cursor
             };
         }
 
-        [HarmonyPatch(typeof(DesktopCursor), "Map")]
+        [HarmonyPatch(typeof(XSOverlay.Graphics.DesktopCursor), nameof(XSOverlay.Graphics.DesktopCursor.Map))]
         [HarmonyPrefix]
         public static void ChangeCursorOverlayTexture(ref DesktopCursorImage image)
         {

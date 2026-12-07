@@ -10,7 +10,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
     [HarmonyPatch]
     internal class BrowserRefreshMonitor
     {
-        private static bool isInitialized = false;
+        private static bool isPrepared = false;
 
         public static event Action<string, BrowserOverlay, IBrowserSession> PageLoaded;
 
@@ -18,9 +18,9 @@ namespace xsoverlay_tweak.Utils.EventBridge
         [HarmonyPostfix]
         public static void InitWorkspaceEvents(object __instance)
         {
-            if (isInitialized)
+            if (isPrepared)
                 return;
-            isInitialized = true;
+            isPrepared = true;
 
             try
             {

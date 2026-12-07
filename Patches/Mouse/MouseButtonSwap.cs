@@ -28,7 +28,7 @@ namespace xsoverlay_tweak.Patches.Mouse
             }
         }
 
-        [HarmonyPatch(typeof(XSOverlay.Platform.Windows.WindowsInput), "DesktopMouse")]
+        [HarmonyPatch(typeof(XSOverlay.Platform.Windows.WindowsInput), nameof(XSOverlay.Platform.Windows.WindowsInput.DesktopMouse))]
         [HarmonyPrefix]
         public static void SwapDesktopMouseButtons(ref object button)
         {
@@ -45,7 +45,7 @@ namespace xsoverlay_tweak.Patches.Mouse
             }
         }
 
-        [HarmonyPatch(typeof(XSOverlay.Platform.Windows.WindowsInput), "Mouse")]
+        [HarmonyPatch(typeof(XSOverlay.Platform.Windows.WindowsInput), nameof(XSOverlay.Platform.Windows.WindowsInput.Mouse))]
         [HarmonyPrefix]
         public static void SwapWindowsInputMouseButtons(ref object button)
         {

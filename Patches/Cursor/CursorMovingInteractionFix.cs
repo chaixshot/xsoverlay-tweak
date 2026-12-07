@@ -26,7 +26,7 @@ namespace xsoverlay_tweak.Patches.Cursor
         private static int lastX;
         private static int lastY;
 
-        [HarmonyPatch(typeof(DesktopMouseControl), "Moved")]
+        [HarmonyPatch(typeof(XSOverlay.Platform.Windows.DesktopMouseControl), "Moved")]
         [HarmonyPostfix]
         public static void CursorMoveWithEvent(DesktopMouseControl __instance, Point point)
         {
@@ -51,7 +51,7 @@ namespace xsoverlay_tweak.Patches.Cursor
             }
         }
 
-        [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "MoveHover")]
         [HarmonyPrefix]
         public static void UnHoverDesktopDismissEvent(ControllerPointer __instance, IOverlayContent target)
         {

@@ -16,7 +16,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
 
         public static event Action<TrackedRole> ActiveHandChanged;
 
-        [HarmonyPatch(typeof(ControllerPointer), "Update")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "Update")]
         [HarmonyPrefix]
         public static void MonitorActiveHand(ControllerPointer __instance, IXrRuntime runtime, bool unified)
         {

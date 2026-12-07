@@ -10,12 +10,12 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
     [HarmonyPatch]
     internal class WebViewWiderScroll
     {
-        private static bool isisPrepared = false;
+        private static bool isPrepared = false;
 
         private const string StyleId = "xso-tweak-scrollbar";
         private static BrowserOverlay settingsOverlay;
 
-        private const string CssJs = @"
+        private const string ScriptInject = @"
             (function() {
                 if (!document.head)
                     return;
@@ -33,7 +33,7 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
                 `;
             })();";
 
-        private const string UndoJs = @"
+        private const string ScriptRemove = @"
             (function() {
                 const style = document.getElementById('" + StyleId + @"');
                 if (style) {
@@ -44,9 +44,9 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
         [HarmonyPrepare]
         public static void Prepare()
         {
-            if (isisPrepared)
+            if (isPrepared)
                 return;
-            isisPrepared = true;
+            isPrepared = true;
 
             XConfig.WebViewWiderScroll.SettingChanged += (sender, args) =>
             {
@@ -70,12 +70,12 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
                 return;
 
             bool enable = IsEnabled();
-            string key = enable ? "WiderScroll_Inject" : "WiderScroll_Remove";
+            if (enable)
+                JsExecutor.ResetKey(session, "WiderScroll_Remove");
+            else
+                JsExecutor.ResetKey(session, "WiderScroll_Inject");
 
-            if (enable) JsExecutor.ResetKey(session, "WiderScroll_Remove");
-            else JsExecutor.ResetKey(session, "WiderScroll_Inject");
-
-            string script = enable ? CssJs : UndoJs;
+            string script = enable ? ScriptInject : ScriptRemove;
             JsExecutor.Execute(session, script, delayMs: 500, logTag: "WebViewWiderScroll");
         }
 

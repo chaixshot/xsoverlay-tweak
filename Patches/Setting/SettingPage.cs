@@ -17,7 +17,7 @@ namespace xsoverlay_tweak.Patches.Setting
     [HarmonyPatch]
     internal class SettingPage
     {
-        private static bool isisPrepared = false;
+        private static bool isPrepared = false;
 
         private const string SettingPrefix = "XSOverlayTweak.";
         private const string SettingResourceName = "xsoverlay_tweak.Patches.Setting.setting.js";
@@ -28,9 +28,9 @@ namespace xsoverlay_tweak.Patches.Setting
         [HarmonyPrepare]
         public static void Prepare()
         {
-            if (isisPrepared)
+            if (isPrepared)
                 return;
-            isisPrepared = true;
+            isPrepared = true;
 
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
@@ -55,7 +55,7 @@ namespace xsoverlay_tweak.Patches.Setting
             JsExecutor.Execute(session, script, delayMs: 1000, logTag: "SettingPage");
         }
 
-        [HarmonyPatch(typeof(SettingsStore), nameof(SettingsStore.Snapshot))]
+        [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore), nameof(XSOverlay.Settings.SettingsStore.Snapshot))]
         [HarmonyPostfix]
         private static void ProvideDefaultTweakSettingsToSnapshot(JsonObject __result)
         {
@@ -67,7 +67,7 @@ namespace xsoverlay_tweak.Patches.Setting
             }
         }
 
-        [HarmonyPatch(typeof(SettingsStore), nameof(SettingsStore.Set))]
+        [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore), nameof(XSOverlay.Settings.SettingsStore.Set))]
         [HarmonyPrefix]
         private static bool HandleTweakSettingChangesOnSet(string name, string value, ref bool __result)
         {

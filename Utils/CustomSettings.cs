@@ -47,7 +47,7 @@ namespace xsoverlay_tweak.Utils
             }
         }
 
-        [HarmonyPatch(typeof(SettingsStore), "Apply")]
+        [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore), "Apply")]
         [HarmonyPostfix]
         public static void LoadWristStateSettings()
         {

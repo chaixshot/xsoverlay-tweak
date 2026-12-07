@@ -15,7 +15,7 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
     [HarmonyPatch]
     internal class NotificationLeashedTracker
     {
-        private static bool isisPrepared = false;
+        private static bool isPrepared = false;
 
         private static readonly Type WorkspaceType = AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace");
         private static readonly PropertyInfo NotificationDisplayedProp = AccessTools.Property(WorkspaceType, "NotificationDisplayed");
@@ -50,9 +50,9 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
         [HarmonyPrepare]
         public static void Prepare()
         {
-            if (isisPrepared)
+            if (isPrepared)
                 return;
-            isisPrepared = true;
+            isPrepared = true;
 
             XConfig.NotificationLeashedTracker.SettingChanged += (sender, args) =>
             {
@@ -141,7 +141,7 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
             return false;
         }
 
-        [HarmonyPatch(typeof(SettingsStore), MethodType.Constructor, [typeof(string)])]
+        [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore), MethodType.Constructor, [typeof(string)])]
         [HarmonyPostfix]
         public static void OnSettingsStoreCreated(SettingsStore __instance)
         {

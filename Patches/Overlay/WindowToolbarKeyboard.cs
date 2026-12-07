@@ -11,7 +11,7 @@ namespace xsoverlay_tweak.Patches.Overlay
     [HarmonyPatch]
     internal class WindowToolbarKeyboard
     {
-        private static bool isisPrepared = false;
+        private static bool isPrepared = false;
 
         private static BrowserOverlay toolbarOverlay;
         private const string ScriptInject = @"
@@ -66,9 +66,9 @@ namespace xsoverlay_tweak.Patches.Overlay
         [HarmonyPrepare]
         public static void Prepare()
         {
-            if (isisPrepared)
+            if (isPrepared)
                 return;
-            isisPrepared = true;
+            isPrepared = true;
 
             XConfig.WindowToolbarKeyboard.SettingChanged += (sender, args) =>
             {
@@ -93,10 +93,10 @@ namespace xsoverlay_tweak.Patches.Overlay
                 return;
 
             bool enable = IsEnabled();
-            string key = enable ? "WindowToolbarKeyboard_Inject" : "WindowToolbarKeyboard_Remove";
-
-            if (enable) JsExecutor.ResetKey(session, "WindowToolbarKeyboard_Remove");
-            else JsExecutor.ResetKey(session, "WindowToolbarKeyboard_Inject");
+            if (enable)
+                JsExecutor.ResetKey(session, "WindowToolbarKeyboard_Remove");
+            else
+                JsExecutor.ResetKey(session, "WindowToolbarKeyboard_Inject");
 
             string script = enable ? ScriptInject : ScriptRemove;
             JsExecutor.Execute(session, script, delayMs: 0, logTag: "WindowToolbarKeyboard");

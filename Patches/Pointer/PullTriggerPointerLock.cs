@@ -43,7 +43,7 @@ namespace xsoverlay_tweak.Patches.Pointer
 
         private const float ANGLE_THRESHOLD = 1.0f;
 
-        [HarmonyPatch(typeof(ControllerPointer), "Update")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "Update")]
         [HarmonyPrefix]
         public static void HandleSmoothMode(ControllerPointer __instance, IXrRuntime runtime, ref float strength)
         {
@@ -76,7 +76,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             }
         }
 
-        [HarmonyPatch(typeof(ControllerPointer), "Update")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "Update")]
         [HarmonyPostfix]
         public static void HandleDesktopLockMode(ControllerPointer __instance, IXrRuntime runtime)
         {

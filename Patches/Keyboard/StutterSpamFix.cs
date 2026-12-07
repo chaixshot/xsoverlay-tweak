@@ -12,7 +12,7 @@ namespace xsoverlay_tweak.Patches.Keyboard
         private static long lastKeyboardEventTicks = 0;
         private static string lastKeyboardJson = "";
 
-        [HarmonyPatch(typeof(VirtualKeyboard), nameof(VirtualKeyboard.Send))]
+        [HarmonyPatch(typeof(XSOverlay.Keyboard.Input.VirtualKeyboard), nameof(XSOverlay.Keyboard.Input.VirtualKeyboard.Send))]
         [HarmonyPrefix]
         public static bool BlockStaleOrSpamKeyboardEvents(KeyboardEvent input)
         {

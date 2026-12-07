@@ -45,7 +45,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             }
         }
 
-        [HarmonyPatch(typeof(DesktopPointerOwnership), "TakePress")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.DesktopPointerOwnership), "TakePress")]
         [HarmonyPrefix]
         public static bool ClickToBecomeActiveHandAndDoClick(DesktopPointerOwnership __instance, ControllerPointer hand, ref bool __result)
         {

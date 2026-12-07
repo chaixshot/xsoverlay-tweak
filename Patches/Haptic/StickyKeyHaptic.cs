@@ -17,7 +17,7 @@ namespace xsoverlay_tweak.Patches.Haptic
         private static uint? lastClickDevice;
         private static bool wasHeld;
 
-        [HarmonyPatch(typeof(ControllerPointer), "Deliver")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "Deliver")]
         [HarmonyPrefix]
         public static void RecordClickingPointer(ControllerPointer __instance, string phase)
         {
@@ -28,7 +28,7 @@ namespace xsoverlay_tweak.Patches.Haptic
             }
         }
 
-        [HarmonyPatch(typeof(VirtualKeyboard), nameof(VirtualKeyboard.Send))]
+        [HarmonyPatch(typeof(XSOverlay.Keyboard.Input.VirtualKeyboard), nameof(XSOverlay.Keyboard.Input.VirtualKeyboard.Send))]
         [HarmonyPrefix]
         public static void RecordKeyHeldStateBeforeSend(KeyboardEvent input, HashSet<VirtualKeyCode> ___held)
         {
@@ -38,9 +38,9 @@ namespace xsoverlay_tweak.Patches.Haptic
                 wasHeld = ___held.Contains(vk);
         }
 
-        [HarmonyPatch(typeof(VirtualKeyboard), nameof(VirtualKeyboard.Send))]
+        [HarmonyPatch(typeof(XSOverlay.Keyboard.Input.VirtualKeyboard), nameof(XSOverlay.Keyboard.Input.VirtualKeyboard.Send))]
         [HarmonyPostfix]
-        public static async void TriggerHapticWhenKeyEntersHeldStateAsync(KeyboardEvent input, HashSet<VirtualKeyCode> ___held)
+        public static async void TriggerHapticWhenKeyEntersHeldState(KeyboardEvent input, HashSet<VirtualKeyCode> ___held)
         {
             if (!IsEnabled())
                 return;

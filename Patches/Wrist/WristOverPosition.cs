@@ -8,7 +8,7 @@ using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Wrist
 {
-    [HarmonyPatch(typeof(SettingsStore))]
+    [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore))]
     internal class WristOverPosition
     {
         private const float ExpandedWristDistance = 0.23f;

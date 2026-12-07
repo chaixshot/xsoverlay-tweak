@@ -28,13 +28,13 @@ namespace xsoverlay_tweak.Patches.Haptic
                     return;
 
                 if (enabled)
-                    PlayShowHapticAsync();
+                    PlayShowHaptic();
                 else
-                    PlayHideHapticAsync();
+                    PlayHideHaptic();
             };
         }
 
-        private static async void PlayShowHapticAsync()
+        private static async void PlayShowHaptic()
         {
             hapticCts?.Cancel();
             hapticCts = new CancellationTokenSource();
@@ -64,7 +64,7 @@ namespace xsoverlay_tweak.Patches.Haptic
             catch (OperationCanceledException) { }
         }
 
-        private static async void PlayHideHapticAsync()
+        private static async void PlayHideHaptic()
         {
             hapticCts?.Cancel();
             hapticCts = new CancellationTokenSource();

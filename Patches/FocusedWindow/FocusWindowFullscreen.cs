@@ -37,11 +37,11 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                     }
                 }
                 else if (lastWindow != IntPtr.Zero) // Edit mode toggle off
-                    RestoreAfterEditModeAsync();
+                    RestoreAfterEditMode();
             };
         }
 
-        private static async void RestoreAfterEditModeAsync()
+        private static async void RestoreAfterEditMode()
         {
             try
             {

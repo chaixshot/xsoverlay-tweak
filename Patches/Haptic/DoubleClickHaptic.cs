@@ -12,15 +12,14 @@ namespace xsoverlay_tweak.Patches.Haptic
     [HarmonyPatch]
     internal class DoubleClickHaptic
     {
-        private static bool subscribed = false;
+        private static bool isPrepared = false;
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "PrepareStartup")]
-        [HarmonyPostfix]
-        public static void Init()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
-            if (subscribed)
+            if (isPrepared)
                 return;
-            subscribed = true;
+            isPrepared = true;
 
             Clicker.OnClick += async (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool holdingTouch, bool isDoubleClickWin, bool isDoubleClickXSO) =>
             {

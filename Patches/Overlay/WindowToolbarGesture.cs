@@ -17,7 +17,7 @@ namespace xsoverlay_tweak.Patches.Overlay
     [HarmonyPatch]
     internal class WindowToolbarGesture
     {
-        private static bool isisPrepared = false;
+        private static bool isPrepared = false;
 
         private static readonly FieldInfo CaptureField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "capture");
         private static readonly FieldInfo DesktopsField = AccessTools.Field(AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace"), "desktops");
@@ -40,9 +40,9 @@ namespace xsoverlay_tweak.Patches.Overlay
         [HarmonyPrepare]
         public static void Prepare()
         {
-            if (isisPrepared)
+            if (isPrepared)
                 return;
-            isisPrepared = true;
+            isPrepared = true;
 
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {

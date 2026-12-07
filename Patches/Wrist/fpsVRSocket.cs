@@ -18,7 +18,7 @@ namespace xsoverlay_tweak.Patches.Wrist
     [HarmonyPatch]
     internal class fpsVRSocket
     {
-        private static bool isisPrepared = false;
+        private static bool isPrepared = false;
 
         public enum SocketPosition
         {
@@ -68,9 +68,9 @@ namespace xsoverlay_tweak.Patches.Wrist
         [HarmonyPrepare]
         public static void Prepare()
         {
-            if (isisPrepared)
+            if (isPrepared)
                 return;
-            isisPrepared = true;
+            isPrepared = true;
 
             XConfig.fpsVRSocket.SettingChanged += (sender, args) =>
             {

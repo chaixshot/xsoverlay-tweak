@@ -1,5 +1,4 @@
 using HarmonyLib;
-using XSOverlay.Overlays.Interaction;
 using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Pointer
@@ -7,7 +6,7 @@ namespace xsoverlay_tweak.Patches.Pointer
     [HarmonyPatch]
     internal class PointerScaleMultiply
     {
-        [HarmonyPatch(typeof(PointerArtwork), "Update")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.PointerArtwork), nameof(XSOverlay.Overlays.Interaction.PointerArtwork.Update))]
         [HarmonyPrefix]
         public static void SetPointerScale(ref float scale)
         {

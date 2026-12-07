@@ -7,7 +7,7 @@ using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Patches.Wrist
 {
-    [HarmonyPatch(typeof(WristPlacement))]
+    [HarmonyPatch(typeof(XSOverlay.Overlays.Content.Wrist.WristPlacement))]
     internal class WristClipDistance
     {
         private const float CentimetersToMeters = 0.01f;

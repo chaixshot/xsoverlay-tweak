@@ -49,7 +49,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             }
         }
 
-        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.PointerArtwork), "Update")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.PointerArtwork), nameof(XSOverlay.Overlays.Interaction.PointerArtwork.Update))]
         [HarmonyPostfix]
         public static void ApplyInactivePointerOpacity(object __instance, IOverlayContent target)
         {
@@ -79,7 +79,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             }
         }
 
-        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerLaser), "Update")]
+        [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerLaser), nameof(XSOverlay.Overlays.Interaction.ControllerLaser.Update))]
         [HarmonyPostfix]
         public static void ApplyInactiveLaserOpacity(object __instance, bool visible)
         {
