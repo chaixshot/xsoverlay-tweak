@@ -11,19 +11,27 @@ namespace xsoverlay_tweak.Patches.Haptic
     [HarmonyPatch]
     internal class ToggleEditModeHaptic
     {
+        private static bool isPrepared = false;
+
         private static CancellationTokenSource hapticCts;
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
-        [HarmonyPostfix]
-        public static void PlayHapticOnSetEditMode(bool enabled)
+        [HarmonyPrepare]
+        public static void Prepare()
         {
-            if (!IsEnabled())
+            if (isPrepared)
                 return;
+            isPrepared = true;
 
-            if (enabled)
-                PlayShowHapticAsync();
-            else
-                PlayHideHapticAsync();
+            XSOverlayHelper.OnToggleLayoutMode += (enabled) =>
+            {
+                if (!IsEnabled())
+                    return;
+
+                if (enabled)
+                    PlayShowHapticAsync();
+                else
+                    PlayHideHapticAsync();
+            };
         }
 
         private static async void PlayShowHapticAsync()

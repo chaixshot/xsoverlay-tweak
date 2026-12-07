@@ -1,6 +1,7 @@
 ﻿using HarmonyLib;
 using System;
 using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils.EventBridge;
 using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
@@ -12,7 +13,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         private static IntPtr hookHandle;
         private static WinEventDelegate hookDelegate;
-        private static bool isEditModeEnabled;
+        private static bool isLayoutEnabled;
 
         private static event Action<bool> OnFocusedWindowChanged;
 
@@ -40,28 +41,26 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                     DoTask();
             };
 
+            XSOverlayHelper.OnToggleLayoutMode += (enabled) =>
+            {
+                if (IsXSOverlayElevated())
+                    return;
+
+                isLayoutEnabled = enabled;
+
+                if (enabled && IsEnabled() && IsCurrentWindowElevated())
+                    DoTask();
+            };
+
             if (IsEnabled())
                 SetupHook();
 
             AppDomain.CurrentDomain.ProcessExit += (s, e) => ShutdownHook();
         }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
-        [HarmonyPostfix]
-        public static void ListenForConfigChange(bool enabled)
-        {
-            if (IsXSOverlayElevated())
-                return;
-
-            isEditModeEnabled = enabled;
-
-            if (enabled && IsEnabled() && IsCurrentWindowElevated())
-                DoTask();
-        }
-
         private static async void DoTask()
         {
-            if (IsInactiveContext(isEditModeEnabled))
+            if (IsInactiveContext(isLayoutEnabled))
             {
                 switch (XConfig.FocusWindowElevated.Value)
                 {

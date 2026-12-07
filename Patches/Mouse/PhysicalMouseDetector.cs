@@ -1,6 +1,7 @@
 ﻿using HarmonyLib;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Mouse
 {
@@ -30,15 +31,13 @@ namespace xsoverlay_tweak.Patches.Mouse
                 if (!IsEnabled())
                     IsPhysicalMovement = false;
             };
-        }
 
-        // Clear physical movement flag when entering edit/layout mode
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
-        [HarmonyPrefix]
-        public static void OnSetEditMode(bool enabled)
-        {
-            if (enabled && IsPhysicalMovement)
-                IsPhysicalMovement = false;
+            // Clear physical movement flag when entering edit/layout mode
+            XSOverlayHelper.OnToggleLayoutMode += (enabled) =>
+            {
+                if (enabled && IsPhysicalMovement)
+                    IsPhysicalMovement = false;
+            };
         }
 
         // Block desktop cursor updates while physical mouse movement has taken over

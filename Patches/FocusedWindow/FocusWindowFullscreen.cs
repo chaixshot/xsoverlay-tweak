@@ -2,6 +2,7 @@
 using System;
 using System.Threading.Tasks;
 using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils.EventBridge;
 using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
@@ -9,27 +10,35 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
     [HarmonyPatch]
     internal class FocusWindowFullscreen
     {
+        private static bool isPrepared = false;
+
         private static IntPtr lastWindow = IntPtr.Zero; // Keeps track of the window we minimized so we can bring it back
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
-        [HarmonyPostfix]
-        public static void ListenForLayoutChanges(bool enabled)
+        [HarmonyPrepare]
+        public static void Prepare()
         {
-            if (!IsEnabled())
+            if (isPrepared)
                 return;
+            isPrepared = true;
 
-            if (enabled)
+            XSOverlayHelper.OnToggleLayoutMode += (enabled) =>
             {
-                IntPtr hwnd = GetForegroundWindow();
+                if (!IsEnabled())
+                    return;
 
-                if (hwnd != IntPtr.Zero && IsWindowFullscreen(hwnd))
+                if (enabled)
                 {
-                    lastWindow = hwnd;
-                    DoTask(hwnd);
+                    IntPtr hwnd = GetForegroundWindow();
+
+                    if (hwnd != IntPtr.Zero && IsWindowFullscreen(hwnd))
+                    {
+                        lastWindow = hwnd;
+                        DoTask(hwnd);
+                    }
                 }
-            }
-            else if (lastWindow != IntPtr.Zero) // Edit mode toggle off
-                RestoreAfterEditModeAsync();
+                else if (lastWindow != IntPtr.Zero) // Edit mode toggle off
+                    RestoreAfterEditModeAsync();
+            };
         }
 
         private static async void RestoreAfterEditModeAsync()

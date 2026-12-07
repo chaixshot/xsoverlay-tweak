@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
+using xsoverlay_tweak.Utils.EventBridge;
 using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
 namespace xsoverlay_tweak.Patches.FocusedWindow
@@ -11,31 +12,21 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
     [HarmonyPatch]
     internal class FocusWindowHang
     {
+        private static bool isPrepared = false;
+
         private static IntPtr hookHandle;
         private static WinEventDelegate hookDelegate;
         private static CancellationTokenSource pollingCts; // Added to manage the background loop lifetime
-        private static bool isInitialized;
-        private static bool isEditModeEnabled;
+        private static bool isLayoutEnabled;
 
         private static event Action<bool> OnFocusedWindowChanged;
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
-        [HarmonyPostfix]
-        public static void ListenForHangChanges(bool enabled)
+        [HarmonyPrepare]
+        public static void Prepare()
         {
-            isEditModeEnabled = enabled;
-            EnsureInitialized();
-
-            if (enabled && IsEnabled())
-                DoTask();
-        }
-
-        private static void EnsureInitialized()
-        {
-            if (isInitialized)
+            if (isPrepared)
                 return;
-
-            isInitialized = true;
+            isPrepared = true;
 
             XConfig.FocusWindowHang.SettingChanged += (sender, args) =>
             {
@@ -51,6 +42,14 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                     DoTask();
             };
 
+            XSOverlayHelper.OnToggleLayoutMode += (enabled) =>
+            {
+                isLayoutEnabled = enabled;
+
+                if (enabled && IsEnabled())
+                    DoTask();
+            };
+
             if (IsEnabled())
                 SetupHook();
 
@@ -62,7 +61,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         /// </summary>
         private static async void DoTask()
         {
-            if (IsInactiveContext(isEditModeEnabled))
+            if (IsInactiveContext(isLayoutEnabled))
             {
                 bool confirmed = true;
                 IntPtr hwnd = GetForegroundWindow();

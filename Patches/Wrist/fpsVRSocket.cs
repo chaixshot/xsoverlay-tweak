@@ -113,21 +113,19 @@ namespace xsoverlay_tweak.Patches.Wrist
                 if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
                     wristOverlay = overlay;
             };
-        }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
-        [HarmonyPostfix]
-        public static async void OnSetEditMode(bool enabled)
-        {
-            if (!IsEnabled())
-                return;
+            XSOverlayHelper.OnToggleLayoutMode += async (enabled) =>
+            {
+                if (!IsEnabled())
+                    return;
 
-            isEditMode = enabled;
+                isEditMode = enabled;
 
-            if (!isEditMode)
-                await Task.Delay(400);
+                if (!isEditMode)
+                    await Task.Delay(400);
 
-            ResetCachedTransform();
+                ResetCachedTransform();
+            };
         }
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "TrackWrist")]

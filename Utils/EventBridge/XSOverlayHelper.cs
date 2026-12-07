@@ -13,6 +13,9 @@ namespace xsoverlay_tweak.Utils.EventBridge
         public static IXrRuntime Runtime;
         public static object Workspace;
 
+        public static event Action<bool> OnToggleLayoutMode;
+
+
         [HarmonyPatch(typeof(SettingsStore), MethodType.Constructor, [typeof(string)])]
         [HarmonyPostfix]
         public static void OnSettingsStoreCreated(SettingsStore __instance)
@@ -34,6 +37,13 @@ namespace xsoverlay_tweak.Utils.EventBridge
                 FieldInfo settingsField = AccessTools.Field(workspaceType, "<settings>P");
                 Settings = settingsField?.GetValue(__instance) as SettingsStore;
             }
+        }
+
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "SetEditMode")]
+        [HarmonyPostfix]
+        public static void ListenForToggleLayoutMode(bool enabled)
+        {
+            OnToggleLayoutMode?.Invoke(enabled);
         }
     }
 }
