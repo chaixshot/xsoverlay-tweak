@@ -1,6 +1,7 @@
 ﻿using HarmonyLib;
 using System;
 using System.Drawing;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using XSOverlay.Overlays.Content;
 using XSOverlay.Overlays.Content.Desktop;
@@ -17,35 +18,17 @@ namespace xsoverlay_tweak.Patches.Cursor
         [DllImport("user32.dll")]
         private static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, int dwExtraInfo);
 
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool SetCursorPos(int x, int y);
-
         private const uint MOUSEEVENTF_MOVE = 0x0001;
+        private static readonly FieldInfo PositionField = AccessTools.Field(typeof(DesktopMouseControl), "position");
+        private static readonly FieldInfo HardwareAnchorField = AccessTools.Field(typeof(DesktopMouseControl), "hardwareAnchor");
+
         private static long lastTriggerTime;
         private static int lastX;
         private static int lastY;
 
-        [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
-        [HarmonyPrefix]
-        public static void DismissHover(ControllerPointer __instance, IOverlayContent target)
-        {
-            if (!IsEnabled())
-                return;
-
-            IOverlayContent previousOverlay = __instance.Hovered;
-            if (previousOverlay is DesktopOverlay && previousOverlay != target)
-            {
-                SetCursorPos(0, 0);
-                mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
-
-                SetCursorPos(lastX, lastY);
-            }
-        }
-
         [HarmonyPatch(typeof(DesktopMouseControl), "Moved")]
         [HarmonyPostfix]
-        public static void SetCursorPosition(Point point)
+        public static void CursorMoveWithEvent(DesktopMouseControl __instance, Point point)
         {
             if (!IsEnabled())
                 return;
@@ -57,10 +40,33 @@ namespace xsoverlay_tweak.Patches.Cursor
                 {
                     lastTriggerTime = now;
                     mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
-                    SetCursorPos(point.X, point.Y);
+
+                    // Sync internal position and clear hardware anchor to prevent DesktopMouseControl.ShouldMove from triggering hardware takeover and throttling overlay cursor to 20 FPS
+                    PositionField?.SetValue(__instance, new Point(point.X + 1, point.Y + 1));
+                    HardwareAnchorField?.SetValue(__instance, null);
 
                     lastX = point.X;
                     lastY = point.Y;
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(ControllerPointer), "MoveHover")]
+        [HarmonyPrefix]
+        public static void UnHoverDesktopDismissEvent(ControllerPointer __instance, IOverlayContent target)
+        {
+            if (!IsEnabled())
+                return;
+
+            IOverlayContent previousOverlay = __instance.Hovered;
+            if (previousOverlay is DesktopOverlay && previousOverlay != target)
+            {
+                if (previousOverlay.Input is XSOverlay.Platform.IDesktopMouseTarget desktopMouse)
+                {
+                    desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, 0, 0, XSOverlay.Platform.MouseButton.Left);
+                    mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
+
+                    desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, lastX, lastY, XSOverlay.Platform.MouseButton.Left);
                 }
             }
         }
