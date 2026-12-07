@@ -28,10 +28,10 @@ namespace xsoverlay_tweak.Patches.Haptic
 
                 if (isDoubleClickWin || isDoubleClickXSO)
                 {
-                    await Task.Delay(10);
+                    await Task.Delay(100);
 
                     float strength = Math.Clamp(XConfig.DoubleClickHaptic.Value / 100f, 0f, 1f);
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, instance.Hand, 5000, strength);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, instance.Hand, 10000, strength);
                 }
             };
         }

@@ -28,12 +28,8 @@ namespace xsoverlay_tweak.Patches.Haptic
 
                 if (!isHeld)
                 {
-                    float strength = Math.Clamp(XConfig.OverlaySwapHaptic.Value / 100f, 0f, 1f) * XSOverlayHelper.Settings.HapticsStrength;
-
-                    if (__instance.ClickHapticDevice != null && __instance.ClickHapticDevice.Value > 0)
-                        HapticFeedback.PulseDevice(XSOverlayHelper.Runtime, __instance.ClickHapticDevice.Value, 5000, strength);
-                    else
-                        HapticFeedback.Pulse(XSOverlayHelper.Runtime, __instance.Hand, 5000, strength);
+                    float strength = Math.Clamp(XConfig.OverlaySwapHaptic.Value / 100f, 0f, 1f);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, __instance.Hand, 5000, strength);
                 }
             }
         }

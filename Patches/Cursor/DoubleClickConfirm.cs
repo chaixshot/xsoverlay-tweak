@@ -106,9 +106,8 @@ namespace xsoverlay_tweak.Patches.Cursor
             isLoading = false;
             isCheckmark = true;
 
-
             float strength = Math.Clamp(XConfig.DoubleClickHaptic.Value / 100f, 0f, 1f);
-            HapticFeedback.Pulse(XSOverlayHelper.Runtime, instance.Hand, 3000, strength);
+            HapticFeedback.Pulse(XSOverlayHelper.Runtime, instance.Hand, 10000, strength);
 
             if (!holdingTouch)
             {

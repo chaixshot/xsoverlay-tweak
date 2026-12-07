@@ -52,19 +52,10 @@ namespace xsoverlay_tweak.Patches.Haptic
                 // Trigger haptic ONLY when the key ENTERS key-holding state / sticky lock (!wasHeld && isHeld)
                 if (!wasHeld && isHeld)
                 {
-                    TrackedRole hand = lastClickHand ?? ActiveHandMonitor.ActivePointer?.Hand ?? ActiveHandMonitor.ActiveHand;
-                    uint? device = lastClickDevice ?? ActiveHandMonitor.ActivePointer?.ClickHapticDevice;
+                    await Task.Delay(100);
 
-                    if (device != null && device.Value > 0)
-                    {
-                        await Task.Delay(30);
-                        HapticFeedback.PulseDevice(XSOverlayHelper.Runtime, device.Value, 10000, 1.0f);
-                    }
-                    else
-                    {
-                        await Task.Delay(30);
-                        HapticFeedback.Pulse(XSOverlayHelper.Runtime, hand, 10000, 1.0f);
-                    }
+                    TrackedRole hand = lastClickHand ?? ActiveHandMonitor.ActivePointer?.Hand ?? ActiveHandMonitor.ActiveHand;
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, hand, 10000, 1.0f);
                 }
             }
         }

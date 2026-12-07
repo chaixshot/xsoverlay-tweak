@@ -60,8 +60,6 @@ namespace xsoverlay_tweak.Patches.Mouse
                 return; // ~45 FPS limit (22ms)
             lastTriggerTick = now;
 
-            float hapticStrength = 0.3f * XSOverlayHelper.Settings.HapticsStrength;
-
             // MouseBack Left
             ActionValue backLeft = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseBack", TrackedRole.LeftHand);
             if (backLeft.Active)
@@ -70,7 +68,7 @@ namespace xsoverlay_tweak.Patches.Mouse
                 if (pressed && !backLeftPressedLast)
                 {
                     SimulateBackNavigation();
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 10000, hapticStrength);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 7000, XSOverlayHelper.Settings.HapticsStrength);
                 }
                 backLeftPressedLast = pressed;
             }
@@ -83,7 +81,7 @@ namespace xsoverlay_tweak.Patches.Mouse
                 if (pressed && !backRightPressedLast)
                 {
                     SimulateBackNavigation();
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 10000, hapticStrength);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 7000, XSOverlayHelper.Settings.HapticsStrength);
                 }
                 backRightPressedLast = pressed;
             }
@@ -96,7 +94,7 @@ namespace xsoverlay_tweak.Patches.Mouse
                 if (pressed && !fwdLeftPressedLast)
                 {
                     SimulateForwardNavigation();
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 10000, hapticStrength);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 7000, XSOverlayHelper.Settings.HapticsStrength);
                 }
                 fwdLeftPressedLast = pressed;
             }
@@ -109,7 +107,7 @@ namespace xsoverlay_tweak.Patches.Mouse
                 if (pressed && !fwdRightPressedLast)
                 {
                     SimulateForwardNavigation();
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 10000, hapticStrength);
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 7000, XSOverlayHelper.Settings.HapticsStrength);
                 }
                 fwdRightPressedLast = pressed;
             }

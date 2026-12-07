@@ -29,19 +29,12 @@ namespace xsoverlay_tweak.Patches.Haptic
                 return;
 
             bool isHeld = ___heldWindows.Contains(pointer.Hand);
-
             float strengthMultiplier = Math.Clamp(XConfig.GrabHaptic.Value / 100f, 0f, 1f);
 
-            if (!wasHeldByPointerHand && isHeld)
-            {
-                // Just Grabbed -> Grab Haptic Pulse
-                HapticFeedback.Pulse(XSOverlayHelper.Runtime, pointer.Hand, 7000, strengthMultiplier);
-            }
-            else if (wasHeldByPointerHand && !isHeld)
-            {
-                // Just Dropped -> Drop Haptic Pulse
-                HapticFeedback.Pulse(XSOverlayHelper.Runtime, pointer.Hand, 4000, strengthMultiplier);
-            }
+            if (!wasHeldByPointerHand && isHeld) // Just Grabbed -> Grab Haptic Pulse
+                HapticFeedback.Pulse(XSOverlayHelper.Runtime, pointer.Hand, 10000, strengthMultiplier);
+            else if (wasHeldByPointerHand && !isHeld) // Just Dropped -> Drop Haptic Pulse
+                HapticFeedback.Pulse(XSOverlayHelper.Runtime, pointer.Hand, 5000, strengthMultiplier);
         }
 
         private static bool IsEnabled()

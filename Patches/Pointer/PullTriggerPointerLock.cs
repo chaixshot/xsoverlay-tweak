@@ -60,8 +60,7 @@ namespace xsoverlay_tweak.Patches.Pointer
                 {
                     state.WasPulled = true;
                     float hapticStrength = Math.Clamp(XConfig.PullTriggerPointerLockHaptic.Value / 100f, 0f, 1f);
-                    if (hapticStrength > 0f)
-                        HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
+                    HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
                 }
             }
             else
@@ -70,8 +69,7 @@ namespace xsoverlay_tweak.Patches.Pointer
                 {
                     state.WasPulled = false;
                     float hapticStrength = Math.Clamp(XConfig.PullTriggerPointerLockHaptic.Value / 100f, 0f, 1f);
-                    if (hapticStrength > 0f)
-                        HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
+                    HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
                 }
             }
         }
