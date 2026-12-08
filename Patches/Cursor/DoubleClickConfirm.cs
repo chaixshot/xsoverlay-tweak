@@ -4,6 +4,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Numerics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using XSOverlay.Graphics;
@@ -31,6 +32,10 @@ namespace xsoverlay_tweak.Patches.Cursor
         private static Vector2 lastDesktopCoordinates = Vector2.Zero;
         private static bool isPrepared = false;
 
+        private static readonly FieldInfo PressedDesktopPointField = AccessTools.Field(typeof(ControllerPointer), "pressedDesktopPoint");
+        private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
+        private static readonly FieldInfo TriggerField = AccessTools.Field(typeof(ControllerPointer), "trigger");
+
         private static bool isLoading = false;
         private static bool isCheckmark = false;
         private static float loadProgress = 0f;
@@ -42,27 +47,19 @@ namespace xsoverlay_tweak.Patches.Cursor
                 return;
             isPrepared = true;
 
-            Clicker.OnClick += (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool holdingTouch, bool isDoubleClickWin, bool isDoubleClickXSO) =>
+            Clicker.OnClick += (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool isDoubleClickWin, bool isDoubleClickXSO) =>
             {
                 if (!IsEnabled())
                     return;
 
-                if (isDoubleClickWin || isDoubleClickXSO)
+                if (isDoubleClickWin)
                 {
-                    if (instance?.InteractionTarget?.Input is XSOverlay.Platform.IDesktopMouseTarget desktopMouse)
-                        desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, (int)lastDesktopCoordinates.X, (int)lastDesktopCoordinates.Y, XSOverlay.Platform.MouseButton.Left);
-
-                    if (isDoubleClickWin)
-                        Task.Run(async () =>
-                        {
-                            isCheckmark = true;
-                            await Task.Delay(300);
-                            isCheckmark = false;
-                        });
-                    else
-                        ExtraDoubleClickAsync(instance, button, holdingTouch);
+                    SnapAndMovePointer(instance);
+                    DisplayCheckmark();
                 }
-                else if (!holdingTouch)
+                else if (isDoubleClickXSO)
+                    PerformDoubleClickXSO(instance, button);
+                else
                     lastDesktopCoordinates = desktopCoordinate;
             };
         }
@@ -84,57 +81,33 @@ namespace xsoverlay_tweak.Patches.Cursor
             }
         }
 
-        private static async void ExtraDoubleClickAsync(ControllerPointer instance, int button, bool holdingTouch)
+        private static async void PerformDoubleClickXSO(ControllerPointer instance, int button)
         {
-            int totalDelay = Clicker.WinDoubleClickTime;
-            int stepMs = 16;
-            int elapsed = 0;
+            { // Play loading for waiting Windows' double click time to end
+                int totalDelay = Clicker.WinDoubleClickTime;
+                int stepMs = 16;
+                int elapsed = 0;
 
-            isLoading = true;
-            loadProgress = 0f;
+                isLoading = true;
+                loadProgress = 0f;
 
-            while (elapsed < totalDelay)
-            {
-                await Task.Delay(stepMs);
-                elapsed += stepMs;
-                loadProgress = Math.Clamp((float)elapsed / totalDelay, 0f, 1f);
+                while (elapsed < totalDelay)
+                {
+                    await Task.Delay(stepMs);
+                    elapsed += stepMs;
+                    loadProgress = Math.Clamp((float)elapsed / totalDelay, 0f, 1f);
 
-                if (instance?.InteractionTarget?.Input is XSOverlay.Platform.IDesktopMouseTarget desktopMouse)
-                    desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, (int)lastDesktopCoordinates.X, (int)lastDesktopCoordinates.Y, XSOverlay.Platform.MouseButton.Left);
+                    SnapAndMovePointer(instance);
+                }
+
+                isLoading = false;
             }
-
-            isLoading = false;
-            isCheckmark = true;
 
             float strength = Math.Clamp(XConfig.DoubleClickHaptic.Value / 100f, 0f, 1f);
             HapticFeedback.Pulse(XSOverlayHelper.Runtime, instance.Hand, 10000, strength);
 
-            if (!holdingTouch)
-            {
-                switch (button)
-                {
-                    case 0: // Left
-                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
-                        break;
-                    case 1: // Middle
-                        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0);
-                        break;
-                    case 2: // Right
-                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
-                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
-                        break;
-                }
-            }
-            else
-            {
+            bool holdingTouch = (HeldField?.GetValue(instance) is true) || (TriggerField?.GetValue(instance) is true) || instance?.Feedback == PointerFeedback.Hold;
+            if (holdingTouch) // Click-Release-Click and Hold
                 switch (button)
                 {
                     case 0: // Left (Hold & Double Click)
@@ -156,10 +129,45 @@ namespace xsoverlay_tweak.Patches.Cursor
                         mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
                         break;
                 }
-            }
+            else // Double-Click
+                switch (button)
+                {
+                    case 0: // Left
+                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+                        break;
+                    case 1: // Middle
+                        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, 0);
+                        break;
+                    case 2: // Right
+                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+                        break;
+                }
 
+            DisplayCheckmark();
+        }
+
+        private static async void DisplayCheckmark()
+        {
+            isCheckmark = true;
             await Task.Delay(300);
             isCheckmark = false;
+        }
+
+        private static void SnapAndMovePointer(ControllerPointer instance)
+        {
+            ValueTuple<int, int> snappedPoint = new((int)lastDesktopCoordinates.X, (int)lastDesktopCoordinates.Y);
+            PressedDesktopPointField?.SetValue(instance, snappedPoint);
+            if (instance?.InteractionTarget?.Input is XSOverlay.Platform.IDesktopMouseTarget desktopMouse)
+                desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, snappedPoint.Item1, snappedPoint.Item2, XSOverlay.Platform.MouseButton.Left);
         }
 
         private static DesktopCursorImage CreateLoadingCursor(float progress)

@@ -21,7 +21,7 @@ namespace xsoverlay_tweak.Patches.Haptic
                 return;
             isPrepared = true;
 
-            Clicker.OnClick += async (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool holdingTouch, bool isDoubleClickWin, bool isDoubleClickXSO) =>
+            Clicker.OnClick += async (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool isDoubleClickWin, bool isDoubleClickXSO) =>
             {
                 if (!IsEnabled())
                     return;

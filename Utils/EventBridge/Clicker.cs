@@ -42,7 +42,6 @@ namespace xsoverlay_tweak.Utils.EventBridge
             ControllerPointer instance,
             Vector2 desktopCoordinate,
             int button,
-            bool holdingTouch,
             bool isDoubleClickWin,
             bool isDoubleClickXSO
         );
@@ -59,31 +58,24 @@ namespace xsoverlay_tweak.Utils.EventBridge
             doubleClickBoxSize = new Vector2(width > 0 ? width : 4f, height > 0 ? height : 4f);
         }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
-        [HarmonyPostfix]
-        public static void CheckDoubleClick(ControllerPointer pointer)
+        [HarmonyPatch(typeof(ControllerPointer), "Deliver")]
+        [HarmonyPrefix]
+        public static void CheckDoubleClick(ControllerPointer __instance, string phase)
         {
-            IOverlayContent captured = pointer.InteractionTarget;
+            if (phase != "down" || __instance == null)
+                return;
+
+            IOverlayContent captured = __instance.InteractionTarget;
             if (captured is not DesktopOverlay)
                 return;
 
-            ClickState clickState = InstanceState.GetOrCreateValue(pointer);
-
-            PointerFeedback currentFeedback = pointer.Feedback;
-
-            // Detect press start (transition from None/Hover to Click or Hold)
-            bool pressedNow = (currentFeedback == PointerFeedback.Click || currentFeedback == PointerFeedback.Hold) &&
-                              clickState.lastFeedback == PointerFeedback.None;
-            clickState.lastFeedback = currentFeedback;
-
-            if (!pressedNow)
-                return;
+            ClickState clickState = InstanceState.GetOrCreateValue(__instance);
 
             float currentTime = (float)Environment.TickCount64 / 1000f;
             float delay = currentTime - clickState.lastClickTime;
 
             Vector2 currentCoord = Vector2.Zero;
-            object pt = PressedDesktopPointField?.GetValue(pointer);
+            object pt = PressedDesktopPointField?.GetValue(__instance);
             if (pt != null)
             {
                 var item1Field = pt.GetType().GetField("Item1");
@@ -96,20 +88,11 @@ namespace xsoverlay_tweak.Utils.EventBridge
                 }
             }
 
-            bool holdingTouch = (currentFeedback == PointerFeedback.Hold);
-
-            bool isWinWithinBox = Math.Abs(currentCoord.X - clickState.lastClickCoordinate.X) <= (doubleClickBoxSize.X * 5f) &&
-                                  Math.Abs(currentCoord.Y - clickState.lastClickCoordinate.Y) <= (doubleClickBoxSize.Y * 5f);
-            bool isDoubleClickWin = false;
+            bool isDoubleClickWin = IsWindowsDoubleClick(delay, currentCoord, clickState);
             bool isDoubleClickXSO = false;
 
-            if (isWinWithinBox)
-            {
-                isDoubleClickWin = IsWindowsDoubleClick(delay, currentCoord, clickState);
-
-                if (!isDoubleClickWin)
-                    isDoubleClickXSO = IsXsoDoubleClick(delay, holdingTouch);
-            }
+            if (!isDoubleClickWin)
+                isDoubleClickXSO = IsXsoDoubleClick(delay);
 
             if (isDoubleClickWin || isDoubleClickXSO)
                 clickState.lastClickTime = 0f;
@@ -119,30 +102,26 @@ namespace xsoverlay_tweak.Utils.EventBridge
                 clickState.lastClickCoordinate = currentCoord;
             }
 
-            if (CapturedButtonField?.GetValue(pointer) is not null)
-            {
-                int button = (int)CapturedButtonField.GetValue(pointer);
-                OnClick?.Invoke(pointer, currentCoord, button, holdingTouch, isDoubleClickWin, isDoubleClickXSO);
-            }
+            int button = 0;
+            if (CapturedButtonField?.GetValue(__instance) is int btn)
+                button = btn;
+
+            OnClick?.Invoke(__instance, currentCoord, button, isDoubleClickWin, isDoubleClickXSO);
         }
 
         private static bool IsWindowsDoubleClick(float delay, Vector2 currentCoord, ClickState clickState)
         {
+            float mult = DoubleClickConfirm.IsEnabled() ? 5f : 1f;
             bool isWinWithinTime = delay <= (WinDoubleClickTime / 1000f);
-            bool isWinWithinBox = DoubleClickConfirm.IsEnabled();
-
-            if (!isWinWithinBox)
-                isWinWithinBox = Math.Abs(currentCoord.X - clickState.lastClickCoordinate.X) <= doubleClickBoxSize.X && Math.Abs(currentCoord.Y - clickState.lastClickCoordinate.Y) <= doubleClickBoxSize.Y;
+            bool isWinWithinBox = Math.Abs(currentCoord.X - clickState.lastClickCoordinate.X) <= doubleClickBoxSize.X * mult &&
+                                  Math.Abs(currentCoord.Y - clickState.lastClickCoordinate.Y) <= doubleClickBoxSize.Y * mult;
 
             return isWinWithinTime && isWinWithinBox;
         }
 
-        private static bool IsXsoDoubleClick(float delay, bool holdingTouch)
+        private static bool IsXsoDoubleClick(float delay)
         {
             float doubleClickDelay = XSOverlayHelper.Settings?.DoubleClickDelay ?? 0.3f;
-
-            if (holdingTouch && delay <= doubleClickDelay + 0.3f)
-                doubleClickDelay += 0.3f;
 
             return delay <= doubleClickDelay;
         }
