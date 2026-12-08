@@ -45,5 +45,37 @@ namespace xsoverlay_tweak.Utils.EventBridge
         {
             OnToggleLayoutMode?.Invoke(enabled);
         }
+
+        public static System.Drawing.Color GetAccentColor()
+        {
+            try
+            {
+                var accent = Settings?.AccentColor;
+                if (accent != null)
+                {
+                    float r = accent.TryGetValue("r", out float rv) ? rv : (accent.TryGetValue("R", out float rv2) ? rv2 : 0f);
+                    float g = accent.TryGetValue("g", out float gv) ? gv : (accent.TryGetValue("G", out float gv2) ? gv2 : 0.7f);
+                    float b = accent.TryGetValue("b", out float bv) ? bv : (accent.TryGetValue("B", out float bv2) ? bv2 : 1f);
+
+                    if (r > 1f || g > 1f || b > 1f)
+                    {
+                        r /= 255f;
+                        g /= 255f;
+                        b /= 255f;
+                    }
+
+                    int red = (int)Math.Clamp(r * 255f, 0f, 255f);
+                    int green = (int)Math.Clamp(g * 255f, 0f, 255f);
+                    int blue = (int)Math.Clamp(b * 255f, 0f, 255f);
+
+                    return System.Drawing.Color.FromArgb(255, red, green, blue);
+                }
+            }
+            catch
+            {
+                // Fallback
+            }
+            return System.Drawing.Color.FromArgb(255, 0, 180, 255);
+        }
     }
 }

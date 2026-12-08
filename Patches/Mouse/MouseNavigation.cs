@@ -1,9 +1,14 @@
+#pragma warning disable CA1416
 using HarmonyLib;
 using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using XSOverlay.Graphics;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
@@ -11,6 +16,7 @@ using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Mouse
 {
+    [HarmonyPatch]
     internal class MouseNavigation
     {
         [DllImport("user32.dll")]
@@ -35,8 +41,10 @@ namespace xsoverlay_tweak.Patches.Mouse
         private static bool fwdLeftPressedLast;
         private static bool fwdRightPressedLast;
 
-        private static bool isInitialized;
+        private static bool isLeftArrow;
+        private static bool isRightArrow;
 
+        private static bool isInitialized;
 
         [HarmonyPrepare]
         public static void Prepare() // Execute before XSOverlay started to make sure new action.json will load.
@@ -46,6 +54,23 @@ namespace xsoverlay_tweak.Patches.Mouse
             isInitialized = true;
 
             ApplySteamVRActionBinding();
+        }
+
+        [HarmonyPatch(typeof(XSOverlay.Graphics.DesktopCursor), nameof(XSOverlay.Graphics.DesktopCursor.Map))]
+        [HarmonyPrefix]
+        public static void ChangeCursorOverlayTexture(ref DesktopCursorImage image)
+        {
+            if (!IsEnabled() || (!isLeftArrow && !isRightArrow))
+                return;
+
+            try
+            {
+                image = isLeftArrow ? CreateLeftArrowCursor() : CreateRightArrowCursor();
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed overriding cursor image in MouseNavigation.ChangeCursorOverlayTexture");
+            }
         }
 
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "TrackReadouts")]
@@ -115,6 +140,8 @@ namespace xsoverlay_tweak.Patches.Mouse
 
         private static void SimulateBackNavigation()
         {
+            DisplayLeftArrow();
+
             if (XConfig.MouseNavigation.Value == 2)
             {
                 keybd_event(VK_MENU, 0, 0, 0);
@@ -131,6 +158,8 @@ namespace xsoverlay_tweak.Patches.Mouse
 
         private static void SimulateForwardNavigation()
         {
+            DisplayRightArrow();
+
             if (XConfig.MouseNavigation.Value == 2)
             {
                 keybd_event(VK_MENU, 0, 0, 0);
@@ -143,6 +172,97 @@ namespace xsoverlay_tweak.Patches.Mouse
                 mouse_event(MOUSEEVENTF_XDOWN, 0, 0, XBUTTON2, 0);
                 mouse_event(MOUSEEVENTF_XUP, 0, 0, XBUTTON2, 0);
             }
+        }
+
+        private static async void DisplayLeftArrow()
+        {
+            isLeftArrow = true;
+            isRightArrow = false;
+            await Task.Delay(300);
+            isLeftArrow = false;
+        }
+
+        private static async void DisplayRightArrow()
+        {
+            isRightArrow = true;
+            isLeftArrow = false;
+            await Task.Delay(300);
+            isRightArrow = false;
+        }
+
+        private static DesktopCursorImage CreateLeftArrowCursor()
+        {
+            int size = 32;
+            using Bitmap bmp = new(size, size);
+            using Graphics g = Graphics.FromImage(bmp);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+
+            Color accent = XSOverlayHelper.GetAccentColor();
+            using Brush bgBrush = new SolidBrush(Color.FromArgb(200, accent.R, accent.G, accent.B));
+            g.FillEllipse(bgBrush, 2, 2, size - 4, size - 4);
+
+            using Pen outlinePen = new(Color.Black, 5);
+            outlinePen.StartCap = LineCap.Round;
+            outlinePen.EndCap = LineCap.Round;
+            g.DrawLine(outlinePen, 20, 16, 11, 16);
+            g.DrawLine(outlinePen, 11, 16, 16, 11);
+            g.DrawLine(outlinePen, 11, 16, 16, 21);
+
+            using Pen arrowPen = new(Color.White, 3);
+            arrowPen.StartCap = LineCap.Round;
+            arrowPen.EndCap = LineCap.Round;
+            g.DrawLine(arrowPen, 20, 16, 11, 16);
+            g.DrawLine(arrowPen, 11, 16, 16, 11);
+            g.DrawLine(arrowPen, 11, 16, 16, 21);
+
+            return BitmapToCursorImage(bmp, size / 2, size / 2);
+        }
+
+        private static DesktopCursorImage CreateRightArrowCursor()
+        {
+            int size = 32;
+            using Bitmap bmp = new(size, size);
+            using Graphics g = Graphics.FromImage(bmp);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+
+            Color accent = XSOverlayHelper.GetAccentColor();
+            using Brush bgBrush = new SolidBrush(Color.FromArgb(200, accent.R, accent.G, accent.B));
+            g.FillEllipse(bgBrush, 2, 2, size - 4, size - 4);
+
+            using Pen outlinePen = new(Color.Black, 5);
+            outlinePen.StartCap = LineCap.Round;
+            outlinePen.EndCap = LineCap.Round;
+            g.DrawLine(outlinePen, 12, 16, 21, 16);
+            g.DrawLine(outlinePen, 21, 16, 16, 11);
+            g.DrawLine(outlinePen, 21, 16, 16, 21);
+
+            using Pen arrowPen = new(Color.White, 3);
+            arrowPen.StartCap = LineCap.Round;
+            arrowPen.EndCap = LineCap.Round;
+            g.DrawLine(arrowPen, 12, 16, 21, 16);
+            g.DrawLine(arrowPen, 21, 16, 16, 11);
+            g.DrawLine(arrowPen, 21, 16, 16, 21);
+
+            return BitmapToCursorImage(bmp, size / 2, size / 2);
+        }
+
+        private static DesktopCursorImage BitmapToCursorImage(Bitmap bmp, int hotX, int hotY)
+        {
+            int w = bmp.Width;
+            int h = bmp.Height;
+            byte[] pixels = new byte[w * h * 4];
+
+            System.Drawing.Imaging.BitmapData data = bmp.LockBits(
+                new Rectangle(0, 0, w, h),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+
+            Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+            bmp.UnlockBits(data);
+
+            return new DesktopCursorImage(w, h, hotX, hotY, pixels, new Size(w, h));
         }
 
         public static void ApplySteamVRActionBinding()
