@@ -181,8 +181,18 @@ namespace xsoverlay_tweak.Patches.Cursor
             using Pen bgPen = new(Color.FromArgb(120, 0, 0, 0), 4);
             g.DrawEllipse(bgPen, 4, 4, size - 8, size - 8);
 
-            using Pen progPen = new(Color.FromArgb(255, 0, 180, 255), 4);
             float sweepAngle = Math.Clamp(progress * 360f, 0f, 360f);
+
+            Color accent = XSOverlayHelper.GetAccentColor();
+
+            using Pen outlinePen = new(Color.Black, 5);
+            outlinePen.StartCap = LineCap.Round;
+            outlinePen.EndCap = LineCap.Round;
+            g.DrawArc(outlinePen, 4, 4, size - 8, size - 8, -90f, sweepAngle);
+
+            using Pen progPen = new(accent, 3);
+            progPen.StartCap = LineCap.Round;
+            progPen.EndCap = LineCap.Round;
             g.DrawArc(progPen, 4, 4, size - 8, size - 8, -90f, sweepAngle);
 
             return BitmapToCursorImage(bmp, size / 2, size / 2);
@@ -196,8 +206,15 @@ namespace xsoverlay_tweak.Patches.Cursor
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
 
-            using Brush bgBrush = new SolidBrush(Color.FromArgb(200, 0, 200, 100));
+            Color accent = XSOverlayHelper.GetAccentColor();
+            using Brush bgBrush = new SolidBrush(Color.FromArgb(200, accent.R, accent.G, accent.B));
             g.FillEllipse(bgBrush, 2, 2, size - 4, size - 4);
+
+            using Pen outlinePen = new(Color.Black, 5);
+            outlinePen.StartCap = LineCap.Round;
+            outlinePen.EndCap = LineCap.Round;
+            g.DrawLine(outlinePen, 9, 16, 14, 21);
+            g.DrawLine(outlinePen, 14, 21, 23, 11);
 
             using Pen checkPen = new(Color.White, 3);
             checkPen.StartCap = LineCap.Round;
@@ -221,14 +238,6 @@ namespace xsoverlay_tweak.Patches.Cursor
 
             Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
             bmp.UnlockBits(data);
-
-            for (int i = 0; i < pixels.Length; i += 4)
-            {
-                byte b = pixels[i];
-                byte r = pixels[i + 2];
-                pixels[i] = r;
-                pixels[i + 2] = b;
-            }
 
             return new DesktopCursorImage(w, h, hotX, hotY, pixels, new Size(w, h));
         }
