@@ -43,7 +43,6 @@ namespace xsoverlay_tweak.Utils
             {
                 if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
                 {
-                    JsExecutor.ResetKey(session, "WristCustomAPI");
                     InjectWristCustomAPI(overlay);
                 }
             };

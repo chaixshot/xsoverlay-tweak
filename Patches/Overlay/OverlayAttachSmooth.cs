@@ -441,7 +441,7 @@ namespace xsoverlay_tweak.Patches.Overlay
                 .Replace("__SMOOTH_SPEED__", smoothSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .Replace("__TRACKING_SPACE__", trackingSpaceVal.ToString());
 
-            JsExecutor.Execute(session, jsCode, delayMs: 500, logTag: "OverlayAttachSmooth");
+            JsExecutor.Execute(session, jsCode, delayMs: 0, logTag: "OverlayAttachSmooth");
         }
 
         private static (LayoutSurface state, ulong handle) GetSelectedWindowSurface()

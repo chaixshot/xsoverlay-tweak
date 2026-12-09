@@ -92,13 +92,8 @@ namespace xsoverlay_tweak.Patches.Keyboard
                 return;
 
             bool enable = IsEnabled();
-            if (enable)
-                JsExecutor.ResetKey(session, "KeyboardHolding_Undo");
-            else
-                JsExecutor.ResetKey(session, "KeyboardHolding_Css");
-
             string script = enable ? ScriptInject : ScriptRemove;
-            JsExecutor.Execute(session, script, delayMs: 500, logTag: "KeyboardHoldingIndicator");
+            JsExecutor.Execute(session, script, delayMs: 0, logTag: "KeyboardHoldingIndicator");
         }
 
         private static bool IsEnabled()

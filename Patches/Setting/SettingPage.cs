@@ -7,7 +7,6 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
-using XSOverlay.Settings;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.EventBridge;
@@ -52,7 +51,7 @@ namespace xsoverlay_tweak.Patches.Setting
             if (string.IsNullOrEmpty(script))
                 return;
 
-            JsExecutor.Execute(session, script, delayMs: 1000, logTag: "SettingPage");
+            JsExecutor.Execute(session, script, delayMs: 0, logTag: "SettingPage");
         }
 
         [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore), nameof(XSOverlay.Settings.SettingsStore.Snapshot))]

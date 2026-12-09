@@ -70,13 +70,8 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
                 return;
 
             bool enable = IsEnabled();
-            if (enable)
-                JsExecutor.ResetKey(session, "WiderScroll_Remove");
-            else
-                JsExecutor.ResetKey(session, "WiderScroll_Inject");
-
             string script = enable ? ScriptInject : ScriptRemove;
-            JsExecutor.Execute(session, script, delayMs: 500, logTag: "WebViewWiderScroll");
+            JsExecutor.Execute(session, script, delayMs: 0, logTag: "WebViewWiderScroll");
         }
 
         private static bool IsEnabled()

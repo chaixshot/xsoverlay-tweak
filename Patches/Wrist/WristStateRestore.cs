@@ -82,7 +82,7 @@ namespace xsoverlay_tweak.Patches.Wrist
                     }}
                 }})();";
 
-            JsExecutor.Execute(session, jsCode, delayMs: 1500, logTag: "WristStateRestore");
+            JsExecutor.Execute(session, jsCode, delayMs: 0, logTag: "WristStateRestore");
         }
 
         private static bool IsEnabled()

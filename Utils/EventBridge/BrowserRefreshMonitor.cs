@@ -24,41 +24,29 @@ namespace xsoverlay_tweak.Utils.EventBridge
 
             try
             {
-                EventInfo navEvent = AccessTools.Event(__instance.GetType(), "NavigationChanged");
-                if (navEvent != null)
-                {
-                    MethodInfo handlerMethod = typeof(BrowserRefreshMonitor).GetMethod(nameof(HandleNavigationChanged), BindingFlags.NonPublic | BindingFlags.Static);
-                    MethodInfo addMethod = navEvent.GetAddMethod(true);
-                    if (handlerMethod != null && addMethod != null)
-                    {
-                        Delegate handler = Delegate.CreateDelegate(navEvent.EventHandlerType, handlerMethod);
-                        addMethod.Invoke(__instance, [handler]);
-                        Logger.Info("Successfully subscribed to OverlayWorkspace.NavigationChanged event.");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "Failed subscribing to NavigationChanged event");
-            }
-
-            try
-            {
                 Type remoteSessionType = AccessTools.TypeByName("XSOverlay.Browser.Cef.RemoteBrowserSession");
                 if (remoteSessionType != null)
                 {
+                    Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
+
                     MethodInfo receiveMethod = AccessTools.Method(remoteSessionType, "Receive");
                     if (receiveMethod != null)
                     {
-                        Harmony harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
-                        harmony.Patch(receiveMethod, prefix: new HarmonyMethod(typeof(BrowserRefreshMonitor), nameof(OnRemoteBrowserReceive)));
+                        harmony.Patch(receiveMethod, postfix: new HarmonyMethod(typeof(BrowserRefreshMonitor), nameof(OnRemoteBrowserReceive)));
                         Logger.Info("Successfully patched RemoteBrowserSession.Receive for browser refresh monitoring.");
+                    }
+
+                    MethodInfo navigateMethod = AccessTools.Method(remoteSessionType, "Navigate", [typeof(string)]);
+                    if (navigateMethod != null)
+                    {
+                        harmony.Patch(navigateMethod, postfix: new HarmonyMethod(typeof(BrowserRefreshMonitor), nameof(OnSessionNavigate)));
+                        Logger.Info("Successfully patched RemoteBrowserSession.Navigate for browser refresh monitoring.");
                     }
                 }
             }
             catch (Exception ex)
             {
-                Logger.Error(ex, "Failed patching RemoteBrowserSession.Receive");
+                Logger.Error(ex, "Failed patching RemoteBrowserSession methods");
             }
         }
 
@@ -68,9 +56,30 @@ namespace xsoverlay_tweak.Utils.EventBridge
         {
             if (__result?.Browser is IBrowserSession session)
             {
-                JsExecutor.ClearSession(session);
-                PageLoaded?.Invoke(name, __result, session);
+                void OnFrame()
+                {
+                    session.FrameArrived -= OnFrame;
+                    PageLoaded?.Invoke(name, __result, session);
+                }
+
+                session.FrameArrived -= OnFrame;
+                session.FrameArrived += OnFrame;
             }
+        }
+
+        public static void OnSessionNavigate(IBrowserSession __instance, string address)
+        {
+            if (__instance == null)
+                return;
+
+            void OnFrame()
+            {
+                __instance.FrameArrived -= OnFrame;
+                TriggerPageLoadedForSession(__instance);
+            }
+
+            __instance.FrameArrived -= OnFrame;
+            __instance.FrameArrived += OnFrame;
         }
 
         // Intercept CEF browser messages for page loading & reload completion
@@ -93,16 +102,8 @@ namespace xsoverlay_tweak.Utils.EventBridge
                         int cVal = Convert.ToInt32(cProp.GetValue(message));
                         bool loading = cVal != 0;
 
-                        if (loading)
-                        {
-                            // Page reload/navigation started: clear ExecuteOnce keys so scripts can re-inject
-                            JsExecutor.ClearSession(__instance);
-                        }
-                        else
-                        {
-                            // Page reload/navigation finished: trigger PageLoaded for this session
+                        if (!loading) // Page reload/navigation finished: trigger PageLoaded for this session
                             TriggerPageLoadedForSession(__instance);
-                        }
                     }
                 }
             }
@@ -140,74 +141,6 @@ namespace xsoverlay_tweak.Utils.EventBridge
             {
                 Logger.Error(ex, "Error in TriggerPageLoadedForSession");
             }
-        }
-
-        private static void HandleNavigationChanged(string sender, NavigationState navigation)
-        {
-            if (GetSessionForSender(sender) is IBrowserSession session)
-            {
-                if (navigation.Loading)
-                {
-                    JsExecutor.ClearSession(session);
-                    return;
-                }
-            }
-
-            if (navigation.Loading)
-                return; // Wait until page finishes loading / refreshing
-
-            try
-            {
-                object workspace = XSOverlayHelper.Workspace;
-                if (workspace == null)
-                    return;
-                Type wsType = workspace.GetType();
-
-                FieldInfo viewsField = AccessTools.Field(wsType, "views");
-                if (viewsField?.GetValue(workspace) is IDictionary viewsDict)
-                {
-                    foreach (DictionaryEntry entry in viewsDict)
-                    {
-                        if (entry.Key is string name && entry.Value is BrowserOverlay overlay && overlay.Browser is IBrowserSession currentSession)
-                        {
-                            if (string.Equals(name, sender, StringComparison.OrdinalIgnoreCase) ||
-                                string.Equals(currentSession.Address, navigation.Url, StringComparison.OrdinalIgnoreCase) ||
-                                string.Equals(currentSession.Navigation.Url, navigation.Url, StringComparison.OrdinalIgnoreCase))
-                            {
-                                PageLoaded?.Invoke(name, overlay, currentSession);
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Error(ex, "HandleNavigationChanged error");
-            }
-        }
-
-        private static IBrowserSession GetSessionForSender(string sender)
-        {
-            try
-            {
-                object workspace = XSOverlayHelper.Workspace;
-                if (workspace == null)
-                    return null;
-
-                FieldInfo viewsField = AccessTools.Field(workspace.GetType(), "views");
-                if (viewsField?.GetValue(workspace) is IDictionary viewsDict)
-                {
-                    foreach (DictionaryEntry entry in viewsDict)
-                    {
-                        if (entry.Key is string name && string.Equals(name, sender, StringComparison.OrdinalIgnoreCase) && entry.Value is BrowserOverlay overlay)
-                        {
-                            return overlay.Browser;
-                        }
-                    }
-                }
-            }
-            catch { }
-            return null;
         }
     }
 }
