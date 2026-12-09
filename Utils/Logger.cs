@@ -10,15 +10,9 @@ namespace xsoverlay_tweak.Utils
 {
     public static class Logger
     {
-        private const int STD_OUTPUT_HANDLE = -11;
-        private const int STD_ERROR_HANDLE = -12;
-        private const uint GENERIC_READ = 0x80000000;
-        private const uint GENERIC_WRITE = 0x40000000;
-        private const uint FILE_SHARE_READ = 0x00000001;
-        private const uint FILE_SHARE_WRITE = 0x00000002;
-        private const uint OPEN_EXISTING = 3;
+        #region Properties & Settings
 
-        private static readonly Lock lockState = new();
+        private static readonly Lock LockState = new();
         private static bool consoleInitialized;
         private static bool consoleAvailable;
 
@@ -28,42 +22,65 @@ namespace xsoverlay_tweak.Utils
         public static bool EnableConsole { get; set; } = false;
 #endif
 
-        public static string LogPath { get; } = Path.Combine(Path.GetDirectoryName(typeof(Logger).Assembly.Location) ?? Path.Combine(AppContext.BaseDirectory, "mods"), "xsoverlay_tweak.log");
+        public static string LogPath { get; } = Path.Combine(
+            Path.GetDirectoryName(typeof(Logger).Assembly.Location) ?? Path.Combine(AppContext.BaseDirectory, "mods"),
+            "xsoverlay_tweak.log"
+        );
 
-        public static void Info(object message, [CallerFilePath] string filePath = "", [CallerMemberName] string memberName = "") => Write("INFO", FormatMessage(message, filePath), ConsoleColor.Gray);
-        public static void Warning(object message, [CallerFilePath] string filePath = "", [CallerMemberName] string memberName = "") => Write("WARN", FormatMessage(message, filePath), ConsoleColor.Yellow);
-        public static void Warn(object message, [CallerFilePath] string filePath = "", [CallerMemberName] string memberName = "") => Write("WARN", FormatMessage(message, filePath), ConsoleColor.Yellow);
-        public static void Debug(object message, [CallerFilePath] string filePath = "", [CallerMemberName] string memberName = "") => Write("Debug", FormatMessage(message, filePath), ConsoleColor.DarkGray);
+        #endregion
 
-        public static void Error(object message, [CallerFilePath] string filePath = "", [CallerMemberName] string memberName = "")
+        #region Public Logging Methods
+
+        public static void Info(object message, [CallerFilePath] string filePath = "")
+        {
+            Write("INFO", FormatMessage(message, filePath), ConsoleColor.Gray);
+        }
+
+        public static void Warning(object message, [CallerFilePath] string filePath = "")
+        {
+            Write("WARN", FormatMessage(message, filePath), ConsoleColor.Yellow);
+        }
+
+        public static void Warn(object message, [CallerFilePath] string filePath = "")
+        {
+            Write("WARN", FormatMessage(message, filePath), ConsoleColor.Yellow);
+        }
+
+        public static void Debug(object message, [CallerFilePath] string filePath = "", [CallerMemberName] string memberName = "")
+        {
+            ArgumentNullException.ThrowIfNull(memberName);
+            Write("Debug", FormatMessage(message, filePath), ConsoleColor.DarkGray);
+        }
+
+        public static void Error(object message, [CallerFilePath] string filePath = "")
         {
             string formatted = message is Exception ex ? ex.ToString() : (message?.ToString() ?? string.Empty);
             Write("ERROR", FormatMessage(formatted, filePath), ConsoleColor.Red);
         }
-
-        public static void Error(Exception ex, string message, [CallerFilePath] string filePath = "", [CallerMemberName] string memberName = "")
+        public static void Error(Exception ex, string message, [CallerFilePath] string filePath = "")
         {
             string formatted = string.IsNullOrWhiteSpace(message) ? ex.ToString() : $"{message}: {ex}";
             Write("ERROR", FormatMessage(formatted, filePath), ConsoleColor.Red);
         }
 
+        #endregion
+
+        #region Internal Formatting & Writing
+
         private static string FormatMessage<T>(T message, string filePath)
         {
             string msg = message?.ToString() ?? string.Empty;
             if (string.IsNullOrEmpty(filePath))
-            {
                 return msg;
-            }
+
             string className = Path.GetFileNameWithoutExtension(filePath);
             if (string.IsNullOrEmpty(className))
-            {
                 return msg;
-            }
+
             string prefix = $"[{className}]";
             if (msg.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
                 return msg;
-            }
+
             return $"{prefix} {msg}";
         }
 
@@ -75,7 +92,7 @@ namespace xsoverlay_tweak.Utils
             string levelPart = $"[{level}]";
             string fileLine = $"{timestampPart} {pluginPart} {levelPart} {message}";
 
-            lock (lockState)
+            lock (LockState)
             {
                 File.AppendAllText(LogPath, fileLine + Environment.NewLine);
 
@@ -102,24 +119,21 @@ namespace xsoverlay_tweak.Utils
                     Console.ForegroundColor = color;
                     Console.Write(levelPart + " ");
 
-                    // Check if message has [ClassName] prefix and render ClassName in gray (DarkGray)
+                    // Check if message has [ClassName] prefix and render ClassName tag in DarkGray
                     if (message.StartsWith("[") && message.Contains("]"))
                     {
                         int closingIndex = message.IndexOf(']');
                         string tag = message.Substring(0, closingIndex + 1);
                         string rest = message.Substring(closingIndex + 1).TrimStart();
 
-                        // ClassName tag in DarkGray (gray)
                         Console.ForegroundColor = ConsoleColor.DarkGray;
                         Console.Write(tag + " ");
 
-                        // Message in White
                         Console.ForegroundColor = ConsoleColor.White;
                         Console.WriteLine(rest);
                     }
                     else
                     {
-                        // Message in White
                         Console.ForegroundColor = ConsoleColor.White;
                         Console.WriteLine(message);
                     }
@@ -132,6 +146,10 @@ namespace xsoverlay_tweak.Utils
                 }
             }
         }
+
+        #endregion
+
+        #region Console Lifetime & Debug Helpers
 
         private static void EnsureConsole()
         {
@@ -148,7 +166,6 @@ namespace xsoverlay_tweak.Utils
             if (!OperatingSystem.IsWindows())
             {
                 consoleAvailable = true;
-
                 Console.CancelKeyPress += (sender, e) =>
                 {
                     e.Cancel = true;
@@ -159,17 +176,19 @@ namespace xsoverlay_tweak.Utils
 
             try
             {
-                bool allocated = false;
-                if (GetConsoleWindow() == IntPtr.Zero)
-                    allocated = AllocConsole();
-                else
-                    allocated = true;
-
+                bool allocated = GetConsoleWindow() != IntPtr.Zero || AllocConsole();
                 if (!allocated)
                     return;
 
                 SetConsoleTitle($"{MyPluginInfo.PLUGIN_NAME} Console");
                 SetConsoleOutputCP(65001);
+
+                try
+                {
+                    if (Console.BufferHeight < 10000)
+                        Console.BufferHeight = 10000;
+                }
+                catch { }
 
                 IntPtr conOut = CreateFileW(
                     "CONOUT$",
@@ -178,7 +197,8 @@ namespace xsoverlay_tweak.Utils
                     IntPtr.Zero,
                     OPEN_EXISTING,
                     0,
-                    IntPtr.Zero);
+                    IntPtr.Zero
+                );
 
                 if (conOut != IntPtr.Zero && conOut != new IntPtr(-1))
                 {
@@ -194,18 +214,56 @@ namespace xsoverlay_tweak.Utils
                     Console.SetError(writer);
                 }
 
-                consoleAvailable = true;
-
                 Console.CancelKeyPress += (sender, e) =>
                 {
                     e.Cancel = true;
                     RequestGracefulShutdown();
                 };
+
+                StartConsoleKeyListener();
+
+                consoleAvailable = true;
             }
             catch
             {
                 consoleAvailable = false;
             }
+        }
+
+        private static void StartConsoleKeyListener()
+        {
+            Thread keyThread = new(() =>
+            {
+                Info("[DebugConsole] Press [F5] in console to reload all UI pages.");
+                while (consoleAvailable)
+                {
+                    try
+                    {
+                        if (Console.KeyAvailable)
+                        {
+                            ConsoleKeyInfo key = Console.ReadKey(intercept: true);
+                            if (key.Key == ConsoleKey.F5)
+                            {
+                                Info("[DebugConsole] [F5] pressed -> Reloading all UI pages...");
+                                EventBridge.XSOverlayHelper.ReloadAllPages();
+                            }
+                        }
+                        else
+                        {
+                            Thread.Sleep(100);
+                        }
+                    }
+                    catch
+                    {
+                        Thread.Sleep(500);
+                    }
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "XSOverlayTweak_ConsoleKeyListener"
+            };
+            keyThread.Start();
         }
 
         private static void RequestGracefulShutdown()
@@ -215,19 +273,29 @@ namespace xsoverlay_tweak.Utils
             {
                 IntPtr hwnd = GetConsoleWindow();
                 if (hwnd != IntPtr.Zero && OperatingSystem.IsWindows())
-                {
                     PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
-                }
                 else
-                {
                     System.Diagnostics.Process.GetCurrentProcess().CloseMainWindow();
-                }
             }
             catch
             {
                 Environment.Exit(0);
             }
         }
+
+        #endregion
+
+        #region Native Win32 Imports & Constants
+
+        private const int STD_OUTPUT_HANDLE = -11;
+        private const int STD_ERROR_HANDLE = -12;
+
+        private const uint GENERIC_READ = 0x80000000;
+        private const uint GENERIC_WRITE = 0x40000000;
+        private const uint FILE_SHARE_READ = 0x00000001;
+        private const uint FILE_SHARE_WRITE = 0x00000002;
+        private const uint OPEN_EXISTING = 3;
+        private const uint WM_CLOSE = 0x0010;
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AllocConsole();
@@ -243,7 +311,8 @@ namespace xsoverlay_tweak.Utils
             IntPtr lpSecurityAttributes,
             uint dwCreationDisposition,
             uint dwFlagsAndAttributes,
-            IntPtr hTemplateFile);
+            IntPtr hTemplateFile
+        );
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool SetStdHandle(int nStdHandle, IntPtr hHandle);
@@ -251,12 +320,12 @@ namespace xsoverlay_tweak.Utils
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool SetConsoleTitle(string lpConsoleTitle);
 
-        private const uint WM_CLOSE = 0x0010;
-
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool SetConsoleOutputCP(uint wCodePageID);
+
+        #endregion
     }
 }

@@ -1,6 +1,8 @@
 ﻿using HarmonyLib;
 using System;
 using System.Reflection;
+using XSOverlay.Browser;
+using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Settings;
 using XSOverlay.XR;
 
@@ -76,6 +78,40 @@ namespace xsoverlay_tweak.Utils.EventBridge
                 // Fallback
             }
             return System.Drawing.Color.FromArgb(255, 0, 180, 255);
+        }
+
+        public static void ReloadAllPages()
+        {
+            try
+            {
+                if (Workspace == null)
+                {
+                    Logger.Warning("Workspace is not ready yet.");
+                    return;
+                }
+
+                FieldInfo viewsField = AccessTools.Field(Workspace.GetType(), "views");
+                if (viewsField?.GetValue(Workspace) is System.Collections.IDictionary viewsDict)
+                {
+                    Logger.Info($"[Reload] Refreshing {viewsDict.Count} UI pages...");
+                    foreach (System.Collections.DictionaryEntry entry in viewsDict)
+                    {
+                        if (entry.Value is BrowserOverlay overlay && overlay.Browser is IBrowserSession session)
+                        {
+                            string address = session.Address;
+                            if (!string.IsNullOrEmpty(address))
+                            {
+                                Logger.Info($"[Reload] Refreshing page '{entry.Key}'");
+                                session.Navigate(address);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed reloading UI pages");
+            }
         }
     }
 }
