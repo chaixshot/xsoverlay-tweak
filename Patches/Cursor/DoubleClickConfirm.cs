@@ -5,9 +5,12 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Numerics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using XSOverlay.Graphics;
+using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
@@ -19,6 +22,18 @@ namespace xsoverlay_tweak.Patches.Cursor
     [HarmonyPatch]
     internal class DoubleClickConfirm
     {
+        private class DoubleClickState
+        {
+            public Vector2 LastDesktopCoordinates = Vector2.Zero;
+            public bool IsLoading = false;
+            public bool IsCheckmark = false;
+            public float LoadProgress = 0f;
+            public Vector3 InitialLockDirection = Vector3.Zero;
+            public int FreezeSessionId = 0;
+        }
+
+        private static readonly ConditionalWeakTable<ControllerPointer, DoubleClickState> InstanceState = [];
+
         [DllImport("user32.dll")]
         private static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, int dwExtraInfo);
 
@@ -29,19 +44,16 @@ namespace xsoverlay_tweak.Patches.Cursor
         private const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020;
         private const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
 
-        private static Vector2 lastDesktopCoordinates = Vector2.Zero;
         private static bool isPrepared = false;
 
         private static readonly FieldInfo PressedDesktopPointField = AccessTools.Field(typeof(ControllerPointer), "pressedDesktopPoint");
         private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
         private static readonly FieldInfo TriggerField = AccessTools.Field(typeof(ControllerPointer), "trigger");
+        private static readonly FieldInfo FrozenSourceField = AccessTools.Field(typeof(ControllerPointer), "frozenSource");
+        private static readonly FieldInfo FrozenUntilField = AccessTools.Field(typeof(ControllerPointer), "frozenUntil");
 
         private static DesktopCursorImage cachedCheckmarkCursor;
         private static readonly DesktopCursorImage[] cachedLoadingCursors = new DesktopCursorImage[21];
-
-        private static bool isLoading = false;
-        private static bool isCheckmark = false;
-        private static float loadProgress = 0f;
 
         [HarmonyPrepare]
         public static void Prepare()
@@ -50,20 +62,30 @@ namespace xsoverlay_tweak.Patches.Cursor
                 return;
             isPrepared = true;
 
-            Clicker.OnClick += (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool isDoubleClickWin, bool isDoubleClickXSO) =>
+            Clicker.OnClick += async (ControllerPointer instance, Vector2 desktopCoordinate, int button, bool isDoubleClickWin, bool isDoubleClickXSO) =>
             {
-                if (!IsEnabled())
+                if (!IsEnabled() || instance == null)
                     return;
+
+                DoubleClickState state = InstanceState.GetOrCreateValue(instance);
 
                 if (isDoubleClickWin)
                 {
-                    SnapAndMovePointer(instance);
-                    DisplayCheckmark();
+                    Interlocked.Increment(ref state.FreezeSessionId);
+                    SnapAndMovePointer(instance, state);
+                    DisplayCheckmark(state);
                 }
                 else if (isDoubleClickXSO)
+                {
+                    Interlocked.Increment(ref state.FreezeSessionId);
                     PerformDoubleClickXSO(instance, button);
+                }
                 else
-                    lastDesktopCoordinates = desktopCoordinate;
+                {
+                    state.LastDesktopCoordinates = desktopCoordinate;
+
+                    FreezePointerForDoubleClick(instance, state);
+                }
             };
         }
 
@@ -71,12 +93,32 @@ namespace xsoverlay_tweak.Patches.Cursor
         [HarmonyPrefix]
         public static void ChangeCursorOverlayTexture(ref DesktopCursorImage image)
         {
-            if (!IsEnabled() || (!isLoading && !isCheckmark))
+            if (!IsEnabled())
+                return;
+
+            bool loading = false;
+            bool checkmark = false;
+            float progress = 0f;
+
+            foreach (var kvp in InstanceState)
+            {
+                if (kvp.Value.IsLoading)
+                {
+                    loading = true;
+                    progress = kvp.Value.LoadProgress;
+                }
+                if (kvp.Value.IsCheckmark)
+                {
+                    checkmark = true;
+                }
+            }
+
+            if (!loading && !checkmark)
                 return;
 
             try
             {
-                image = isCheckmark ? CreateCheckmarkCursor() : CreateLoadingCursor(loadProgress);
+                image = checkmark ? CreateCheckmarkCursor() : CreateLoadingCursor(progress);
             }
             catch (Exception ex)
             {
@@ -86,24 +128,43 @@ namespace xsoverlay_tweak.Patches.Cursor
 
         private static async void PerformDoubleClickXSO(ControllerPointer instance, int button)
         {
+            if (instance == null)
+                return;
+
+            DoubleClickState state = InstanceState.GetOrCreateValue(instance);
+
             { // Play loading for waiting Windows' double click time to end
                 int totalDelay = Clicker.WinDoubleClickTime;
                 int stepMs = 16;
                 int elapsed = 0;
 
-                isLoading = true;
-                loadProgress = 0f;
+                state.IsLoading = true;
+                state.LoadProgress = 0f;
+
+                IXrRuntime runtime = XSOverlayHelper.Runtime;
+                if (runtime != null)
+                {
+                    TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
+                    if (aimPose.Valid)
+                        state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
+                }
 
                 while (elapsed < totalDelay)
                 {
                     await Task.Delay(stepMs);
                     elapsed += stepMs;
-                    loadProgress = Math.Clamp((float)elapsed / totalDelay, 0f, 1f);
+                    state.LoadProgress = Math.Clamp((float)elapsed / totalDelay, 0f, 1f);
 
-                    SnapAndMovePointer(instance);
+                    if (runtime != null && state.InitialLockDirection != Vector3.Zero && IsAngleExceeded(instance, runtime, state.InitialLockDirection))
+                    {
+                        state.IsLoading = false;
+                        return;
+                    }
+
+                    SnapAndMovePointer(instance, state);
                 }
 
-                isLoading = false;
+                state.IsLoading = false;
             }
 
             float strength = Math.Clamp(XConfig.DoubleClickHaptic.Value / 100f, 0f, 1f);
@@ -155,22 +216,98 @@ namespace xsoverlay_tweak.Patches.Cursor
                         break;
                 }
 
-            DisplayCheckmark();
+            DisplayCheckmark(state);
         }
 
-        private static async void DisplayCheckmark()
+        private static async void DisplayCheckmark(DoubleClickState state)
         {
-            isCheckmark = true;
+            state.IsCheckmark = true;
             await Task.Delay(300);
-            isCheckmark = false;
+            state.IsCheckmark = false;
         }
 
-        private static void SnapAndMovePointer(ControllerPointer instance)
+        /// <summary>
+        /// Freezes pointer for the duration of the Windows double-click delay time.
+        /// </summary>
+        /// <param name="instance"></param>
+        /// <param name="state"></param>
+        private static async void FreezePointerForDoubleClick(ControllerPointer instance, DoubleClickState state)
         {
-            ValueTuple<int, int> snappedPoint = new((int)lastDesktopCoordinates.X, (int)lastDesktopCoordinates.Y);
+            float xsoDelayMs = XSOverlayHelper.Settings.DoubleClickDelay * 1000f;
+            if (xsoDelayMs >= Clicker.WinDoubleClickTime)
+                return;
+
+            // Track the current session ID to allow breaking out when a double-click or new click occurs
+            int currentSession = Interlocked.Increment(ref state.FreezeSessionId);
+
+            FreezePointer(instance);
+
+            IXrRuntime runtime = XSOverlayHelper.Runtime;
+            if (runtime != null)
+            {
+                TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
+                if (aimPose.Valid)
+                    state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
+            }
+
+            int elapsed = 0;
+            int stepMs = 16;
+            int totalDelay = Clicker.WinDoubleClickTime;
+
+            // Poll periodically until double-click window expires, pointer moves too far, or session is canceled
+            while (elapsed < totalDelay)
+            {
+                await Task.Delay(stepMs);
+                elapsed += stepMs;
+
+                if (state.FreezeSessionId != currentSession)
+                    break;
+
+                if (runtime != null && state.InitialLockDirection != Vector3.Zero && IsAngleExceeded(instance, runtime, state.InitialLockDirection))
+                    break;
+            }
+
+            // Only restore normal pointer state if this freeze session was not canceled or superseded
+            if (state.FreezeSessionId == currentSession)
+                UnfreezePointer(instance);
+        }
+
+        private static void FreezePointer(ControllerPointer instance)
+        {
+            if ((instance?.VisualTarget ?? instance?.InteractionTarget) is DesktopOverlay desktopOverlay)
+            {
+                FrozenSourceField?.SetValue(instance, new int?(desktopOverlay.Capture.SourceId));
+                FrozenUntilField?.SetValue(instance, double.PositiveInfinity);
+            }
+        }
+
+        private static void UnfreezePointer(ControllerPointer instance)
+        {
+            FrozenSourceField?.SetValue(instance, null);
+            FrozenUntilField?.SetValue(instance, double.NegativeInfinity);
+        }
+
+        private static void SnapAndMovePointer(ControllerPointer instance, DoubleClickState state)
+        {
+            ValueTuple<int, int> snappedPoint = new((int)state.LastDesktopCoordinates.X, (int)state.LastDesktopCoordinates.Y);
             PressedDesktopPointField?.SetValue(instance, snappedPoint);
             if (instance?.InteractionTarget?.Input is XSOverlay.Platform.IDesktopMouseTarget desktopMouse)
                 desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, snappedPoint.Item1, snappedPoint.Item2, XSOverlay.Platform.MouseButton.Left);
+        }
+
+        private static bool IsAngleExceeded(ControllerPointer instance, IXrRuntime runtime, Vector3 initialLockDirection)
+        {
+            if (instance == null || runtime == null)
+                return false;
+
+            TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
+            if (!aimPose.Valid)
+                return false;
+
+            Vector3 currentDir = OverlayIntersection.AimDirection(aimPose.Transform);
+            float angleDelta = MathF.Acos(Math.Clamp(Vector3.Dot(currentDir, initialLockDirection), -1f, 1f)) * (180f / MathF.PI);
+
+            return angleDelta > 1.0f;
         }
 
         private static DesktopCursorImage CreateLoadingCursor(float progress)
