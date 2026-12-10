@@ -140,7 +140,7 @@ namespace xsoverlay_tweak.Patches.Wrist
                 return;
 
             SurfacePlacement placement = wristOverlay.Placement;
-            bool isVisible = placement.Visible && placement.Opacity > 0.005f && wristOverlay.FrameWidth > 0 && wristOverlay.FrameHeight > 0;
+            bool isVisible = placement.Visible && placement.Opacity == 1f && wristOverlay.FrameWidth > 0 && wristOverlay.FrameHeight > 0;
 
             if (!isVisible)
                 return;
