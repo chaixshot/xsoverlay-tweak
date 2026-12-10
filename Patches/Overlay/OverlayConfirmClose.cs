@@ -26,7 +26,8 @@ namespace xsoverlay_tweak.Patches.Overlay
 
         private static bool CheckTripleClick()
         {
-            if (!IsEnabled()) return true;
+            if (!IsEnabled())
+                return true;
 
             long now = Environment.TickCount64;
             float timeSinceLastClick = (now - lastClickTick) / 1000f;

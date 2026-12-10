@@ -57,12 +57,14 @@ namespace xsoverlay_tweak.Utils
 
         private static bool GlobalizeAllJsElements(string fullPath)
         {
-            if (!File.Exists(fullPath)) return false;
+            if (!File.Exists(fullPath))
+                return false;
 
             string content = File.ReadAllText(fullPath);
 
             // Idempotency check: Don't process if our footer is already there
-            if (content.Contains("// MOD_GLOBALIZATION_FOOTER")) return false;
+            if (content.Contains("// MOD_GLOBALIZATION_FOOTER"))
+                return false;
 
             // Pattern accounts for optional indentation and export keywords
             string pattern = @"^(?:function|(?:const|let|var)|import\s+\*\s+as)\s+([a-zA-Z0-9_]+)\b";

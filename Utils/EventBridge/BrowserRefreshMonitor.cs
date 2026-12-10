@@ -120,12 +120,8 @@ namespace xsoverlay_tweak.Utils.EventBridge
 
             try
             {
-                object workspace = XSOverlayHelper.Workspace;
-                if (workspace == null)
-                    return;
-
-                FieldInfo viewsField = AccessTools.Field(workspace.GetType(), "views");
-                if (viewsField?.GetValue(workspace) is IDictionary viewsDict)
+                FieldInfo viewsField = AccessTools.Field(XSOverlayHelper.Workspace.GetType(), "views");
+                if (viewsField?.GetValue(XSOverlayHelper.Workspace) is IDictionary viewsDict)
                 {
                     foreach (DictionaryEntry entry in viewsDict)
                     {

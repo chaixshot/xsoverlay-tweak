@@ -13,7 +13,8 @@ namespace xsoverlay_tweak.Patches.Fix
         [HarmonyFinalizer]
         public static Exception SuppressWindowListComException(Exception __exception, ref object __result)
         {
-            if (!IsEnabled()) return __exception;
+            if (!IsEnabled())
+                return __exception;
 
             if (__exception != null)
             {

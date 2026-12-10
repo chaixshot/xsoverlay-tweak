@@ -177,7 +177,7 @@ namespace xsoverlay_tweak.Patches.Setting
             return $"(async function() {{ {jsContent} }})();";
         }
 
-        private static JsonNode ToJsonValue(object value)
+        private static JsonValue ToJsonValue(object value)
         {
             return value switch
             {

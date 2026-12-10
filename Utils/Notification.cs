@@ -24,13 +24,10 @@ namespace xsoverlay_tweak.Utils
         [HarmonyPostfix]
         public static void OnWorkspacePrepareStartup(object __instance)
         {
-            if (__instance != null)
-            {
-                FieldInfo hostCommandsField = AccessTools.Field(__instance.GetType(), "hostCommands");
-                object hostCommands = hostCommandsField?.GetValue(__instance);
-                if (hostCommands != null)
-                    CaptureHostCommands(hostCommands);
-            }
+            FieldInfo hostCommandsField = AccessTools.Field(__instance.GetType(), "hostCommands");
+            object hostCommands = hostCommandsField?.GetValue(__instance);
+            if (hostCommands != null)
+                CaptureHostCommands(hostCommands);
         }
 
         public static void CaptureHostCommands(object instance)
@@ -38,12 +35,7 @@ namespace xsoverlay_tweak.Utils
             if (instance != null && hostCommandsInstance == null)
             {
                 hostCommandsInstance = instance;
-                publishNotificationMethod = AccessTools.Method(
-                    instance.GetType(),
-                    "PublishNotification",
-                    [typeof(string), typeof(bool)]
-                );
-                Logger.Info("Captured HostCommands instance.");
+                publishNotificationMethod = AccessTools.Method(instance.GetType(), "PublishNotification", [typeof(string), typeof(bool)]); Logger.Info("Captured HostCommands instance.");
                 FlushQueue();
             }
         }
@@ -103,7 +95,8 @@ namespace xsoverlay_tweak.Utils
 
         private static int CalculateHeight(string content)
         {
-            if (string.IsNullOrEmpty(content)) return 100;
+            if (string.IsNullOrEmpty(content))
+                return 100;
 
             return content.Length switch
             {

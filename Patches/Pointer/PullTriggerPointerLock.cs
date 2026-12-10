@@ -144,7 +144,8 @@ namespace xsoverlay_tweak.Patches.Pointer
 
         private static bool IsTriggerPulled(ControllerPointer instance, IXrRuntime runtime)
         {
-            if (instance == null || runtime == null) return false;
+            if (instance == null || runtime == null)
+                return false;
 
             string actionName = (instance.Hand == TrackedRole.LeftHand) ? "/actions/xsoverlay/in/TriggerDepthLeft" : "/actions/xsoverlay/in/TriggerDepthRight";
             ActionValue triggerAction = runtime.GetAction(actionName, new TrackedRole?(instance.Hand));
@@ -155,10 +156,12 @@ namespace xsoverlay_tweak.Patches.Pointer
 
         private static bool IsAngleExceeded(ControllerPointer instance, IXrRuntime runtime, LockState state)
         {
-            if (instance == null || runtime == null || state == null) return false;
+            if (instance == null || runtime == null || state == null)
+                return false;
 
             TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
-            if (!aimPose.Valid) return false;
+            if (!aimPose.Valid)
+                return false;
 
             Vector3 currentDir = OverlayIntersection.AimDirection(aimPose.Transform);
             float angleDelta = MathF.Acos(Math.Clamp(Vector3.Dot(currentDir, state.InitialLockDirection), -1f, 1f)) * (180f / MathF.PI);

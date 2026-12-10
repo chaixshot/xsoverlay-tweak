@@ -26,8 +26,7 @@ namespace xsoverlay_tweak.Patches.Keyboard
         [HarmonyPostfix]
         public static void CaptureHostCommands(object __instance)
         {
-            if (__instance != null)
-                hostCommandsInstance = __instance;
+            hostCommandsInstance = __instance;
         }
 
         [HarmonyPatch(typeof(XSOverlay.Overlays.Layouts.LayoutStore), "Save")]
@@ -108,7 +107,8 @@ namespace xsoverlay_tweak.Patches.Keyboard
 
         private static bool GetPlacementVisible(object browserOverlay)
         {
-            if (browserOverlay == null) return false;
+            if (browserOverlay == null)
+                return false;
             PropertyInfo placementProp = AccessTools.Property(browserOverlay.GetType(), "Placement");
             object placement = placementProp?.GetValue(browserOverlay);
             PropertyInfo visibleProp = AccessTools.Property(placement?.GetType(), "Visible");

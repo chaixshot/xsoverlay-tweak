@@ -24,7 +24,8 @@ namespace xsoverlay_tweak.Patches.Pointer
         [HarmonyPostfix]
         public static void MoveToTakeControl(object __instance, ControllerPointer pointer)
         {
-            if (!IsEnabled() || __instance == null || pointer == null) return;
+            if (!IsEnabled() || __instance == null || pointer == null)
+                return;
 
             if (pointer.InteractionTarget is DesktopOverlay || pointer.VisualTarget is DesktopOverlay)
             {
@@ -49,7 +50,8 @@ namespace xsoverlay_tweak.Patches.Pointer
         [HarmonyPrefix]
         public static bool ClickToBecomeActiveHandAndDoClick(DesktopPointerOwnership __instance, ControllerPointer hand, ref bool __result)
         {
-            if (!IsEnabled()) return true;
+            if (!IsEnabled())
+                return true;
 
             CursorJump.SnapAndTransferOwnership(__instance, hand);
 

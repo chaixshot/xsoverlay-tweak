@@ -108,7 +108,8 @@ namespace xsoverlay_tweak.Patches.Overlay
 
         private static bool IsContentHeld(ulong handle)
         {
-            if (handle == 0UL) return false;
+            if (handle == 0UL)
+                return false;
 
             try
             {
@@ -123,7 +124,8 @@ namespace xsoverlay_tweak.Patches.Overlay
                             if (content != null)
                             {
                                 ulong h = (ulong)(HandleProp(content)?.GetValue(content) ?? 0UL);
-                                if (h == handle) return true;
+                                if (h == handle)
+                                    return true;
                             }
                         }
                     }
@@ -136,7 +138,8 @@ namespace xsoverlay_tweak.Patches.Overlay
 
         private static SmoothData GetSmoothData(LayoutSurface state)
         {
-            if (state == null) return new SmoothData();
+            if (state == null)
+                return new SmoothData();
 
             if (SmoothTable.TryGetValue(state, out SmoothData existing) && existing != null)
                 return existing;
@@ -446,7 +449,6 @@ namespace xsoverlay_tweak.Patches.Overlay
 
         private static (LayoutSurface state, ulong handle) GetSelectedWindowSurface()
         {
-            if (XSOverlayHelper.Workspace == null) return (null, 0UL);
             try
             {
                 object selectedWindow = SelectedWindowMethod?.Invoke(XSOverlayHelper.Workspace, null);
@@ -471,7 +473,6 @@ namespace xsoverlay_tweak.Patches.Overlay
 
         private static (LayoutSurface surface, ulong handle) FindSurfaceAndHandleForOffset(Matrix4x4 offset)
         {
-            if (XSOverlayHelper.Workspace == null) return (null, 0UL);
             try
             {
                 if (DeviceOffsetsField?.GetValue(XSOverlayHelper.Workspace) is IDictionary offsetsDict)
@@ -669,7 +670,8 @@ namespace xsoverlay_tweak.Patches.Overlay
         [HarmonyPrefix]
         public static bool ApplySmoothOverlayTransformOnDevice(SurfacePlacement placement, Matrix4x4 offset, TrackedPose parent, ref SurfacePlacement __result)
         {
-            if (!IsEnabled() || !parent.Valid) return true;
+            if (!IsEnabled() || !parent.Valid)
+                return true;
 
             Matrix4x4 targetWorld = offset * parent.Transform;
             if (!float.IsFinite(targetWorld.M41) || !float.IsFinite(targetWorld.M42) || !float.IsFinite(targetWorld.M43))

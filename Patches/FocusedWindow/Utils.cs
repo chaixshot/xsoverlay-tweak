@@ -206,7 +206,8 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         internal static bool IsWindowElevated(IntPtr hWnd)
         {
-            if (hWnd == IntPtr.Zero) return false;
+            if (hWnd == IntPtr.Zero)
+                return false;
 
             // Allocate memory for the Process ID because of the specific P/Invoke signature provided
             IntPtr pidPtr = Marshal.AllocHGlobal(sizeof(uint));
@@ -219,14 +220,17 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                 // Get the Process ID from the Window Handle
                 GetWindowThreadProcessId(hWnd, pidPtr);
                 uint processId = (uint)Marshal.ReadInt32(pidPtr);
-                if (processId == 0) return false;
+                if (processId == 0)
+                    return false;
 
                 // Open the process with limited query rights
                 hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
-                if (hProcess == IntPtr.Zero) return false;
+                if (hProcess == IntPtr.Zero)
+                    return false;
 
                 // Open the process's access token
-                if (!OpenProcessToken(hProcess, TOKEN_QUERY, out hToken)) return true;
+                if (!OpenProcessToken(hProcess, TOKEN_QUERY, out hToken))
+                    return true;
 
                 // Query the TokenElevationType
                 pElevationType = Marshal.AllocHGlobal(sizeof(int));

@@ -27,13 +27,7 @@ namespace xsoverlay_tweak.Patches.Overlay
         private static PropertyInfo getSourcesPropCache;
         private static PropertyInfo GetSourcesProp(object obj) => getSourcesPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Sources") : null);
 
-        private static MethodInfo changeCaptureMethodCache;
-        private static MethodInfo ChangeCaptureMethod(object workspace, object window) =>
-            changeCaptureMethodCache ??= (workspace != null && window != null
-                ? (AccessTools.Method(workspace.GetType(), "ChangeCapture", [window.GetType(), typeof(CaptureSource), typeof(bool)])
-                   ?? AccessTools.Method(workspace.GetType(), "ChangeCapture"))
-                : null);
-
+        private static MethodInfo ChangeCaptureMethod(object workspace, object window) => workspace != null && window != null ? AccessTools.Method(workspace.GetType(), "ChangeCapture", [window.GetType(), typeof(CaptureSource), typeof(bool)]) : null;
         private static BrowserOverlay toolbarOverlay;
         private static bool scrollWasActiveLastFrame;
 

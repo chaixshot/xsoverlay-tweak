@@ -1,4 +1,5 @@
-if (window.XSOverlayTweak_Setting) return 'XSOverlayTweak_Setting already injected';
+if (window.XSOverlayTweak_Setting)
+    return 'XSOverlayTweak_Setting already injected';
 window.XSOverlayTweak_Setting = true;
 
 try {
@@ -151,7 +152,8 @@ if (window.context) {
 
 const sidebar = document.querySelector('.side-bar-button-container');
 const wrapper = document.querySelector('.page-wrapper');
-if (!sidebar || !wrapper || document.getElementById(CONFIG.pageId)) return 'XSOverlayTweak_Setting skipped';
+if (!sidebar || !wrapper || document.getElementById(CONFIG.pageId))
+    return 'XSOverlayTweak_Setting skipped';
 
 // --- Sidebar Navigation Button ---
 const existingBtns = Array.from(sidebar.querySelectorAll('.side-bar-button'));

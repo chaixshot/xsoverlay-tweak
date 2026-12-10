@@ -26,7 +26,8 @@ namespace xsoverlay_tweak.Patches.Pointer
         [HarmonyPrefix]
         public static void TrackPointerRoles(object __instance, ControllerPointer pointer)
         {
-            if (pointer == null) return;
+            if (pointer == null) 
+                return;
 
             if (CursorsField?.GetValue(__instance) is IDictionary cursorsDict && cursorsDict.Contains(pointer.Hand))
             {
