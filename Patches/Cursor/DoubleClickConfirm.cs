@@ -36,6 +36,9 @@ namespace xsoverlay_tweak.Patches.Cursor
         private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
         private static readonly FieldInfo TriggerField = AccessTools.Field(typeof(ControllerPointer), "trigger");
 
+        private static DesktopCursorImage cachedCheckmarkCursor;
+        private static readonly DesktopCursorImage[] cachedLoadingCursors = new DesktopCursorImage[21];
+
         private static bool isLoading = false;
         private static bool isCheckmark = false;
         private static float loadProgress = 0f;
@@ -172,34 +175,48 @@ namespace xsoverlay_tweak.Patches.Cursor
 
         private static DesktopCursorImage CreateLoadingCursor(float progress)
         {
+            int index = Math.Clamp((int)(progress * 20f), 0, 20);
+            if (cachedLoadingCursors[index] != null)
+                return cachedLoadingCursors[index]!;
+
+            float quantizedProgress = index / 20f;
             int size = 32;
             using Bitmap bmp = new(size, size);
             using Graphics g = Graphics.FromImage(bmp);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
 
-            using Pen bgPen = new(Color.FromArgb(120, 0, 0, 0), 4);
-            g.DrawEllipse(bgPen, 4, 4, size - 8, size - 8);
+            using (Pen bgPen = new(Color.FromArgb(120, 0, 0, 0), 4))
+            {
+                g.DrawEllipse(bgPen, 4, 4, size - 8, size - 8);
+            }
 
-            float sweepAngle = Math.Clamp(progress * 360f, 0f, 360f);
-
+            float sweepAngle = Math.Clamp(quantizedProgress * 360f, 0f, 360f);
             Color accent = XSOverlayHelper.GetAccentColor();
 
-            using Pen outlinePen = new(Color.Black, 5);
-            outlinePen.StartCap = LineCap.Round;
-            outlinePen.EndCap = LineCap.Round;
-            g.DrawArc(outlinePen, 4, 4, size - 8, size - 8, -90f, sweepAngle);
+            using (Pen outlinePen = new(Color.Black, 5))
+            {
+                outlinePen.StartCap = LineCap.Round;
+                outlinePen.EndCap = LineCap.Round;
+                g.DrawArc(outlinePen, 4, 4, size - 8, size - 8, -90f, sweepAngle);
+            }
 
-            using Pen progPen = new(accent, 3);
-            progPen.StartCap = LineCap.Round;
-            progPen.EndCap = LineCap.Round;
-            g.DrawArc(progPen, 4, 4, size - 8, size - 8, -90f, sweepAngle);
+            using (Pen progPen = new(accent, 3))
+            {
+                progPen.StartCap = LineCap.Round;
+                progPen.EndCap = LineCap.Round;
+                g.DrawArc(progPen, 4, 4, size - 8, size - 8, -90f, sweepAngle);
+            }
 
-            return BitmapToCursorImage(bmp, size / 2, size / 2);
+            cachedLoadingCursors[index] = BitmapToCursorImage(bmp, size / 2, size / 2);
+            return cachedLoadingCursors[index]!;
         }
 
         private static DesktopCursorImage CreateCheckmarkCursor()
         {
+            if (cachedCheckmarkCursor != null)
+                return cachedCheckmarkCursor;
+
             int size = 32;
             using Bitmap bmp = new(size, size);
             using Graphics g = Graphics.FromImage(bmp);
@@ -207,22 +224,29 @@ namespace xsoverlay_tweak.Patches.Cursor
             g.Clear(Color.Transparent);
 
             Color accent = XSOverlayHelper.GetAccentColor();
-            using Brush bgBrush = new SolidBrush(Color.FromArgb(200, accent.R, accent.G, accent.B));
-            g.FillEllipse(bgBrush, 2, 2, size - 4, size - 4);
+            using (Brush bgBrush = new SolidBrush(Color.FromArgb(200, accent.R, accent.G, accent.B)))
+            {
+                g.FillEllipse(bgBrush, 2, 2, size - 4, size - 4);
+            }
 
-            using Pen outlinePen = new(Color.Black, 5);
-            outlinePen.StartCap = LineCap.Round;
-            outlinePen.EndCap = LineCap.Round;
-            g.DrawLine(outlinePen, 9, 16, 14, 21);
-            g.DrawLine(outlinePen, 14, 21, 23, 11);
+            using (Pen outlinePen = new(Color.Black, 5))
+            {
+                outlinePen.StartCap = LineCap.Round;
+                outlinePen.EndCap = LineCap.Round;
+                g.DrawLine(outlinePen, 9, 16, 14, 21);
+                g.DrawLine(outlinePen, 14, 21, 23, 11);
+            }
 
-            using Pen checkPen = new(Color.White, 3);
-            checkPen.StartCap = LineCap.Round;
-            checkPen.EndCap = LineCap.Round;
-            g.DrawLine(checkPen, 9, 16, 14, 21);
-            g.DrawLine(checkPen, 14, 21, 23, 11);
+            using (Pen checkPen = new(Color.White, 3))
+            {
+                checkPen.StartCap = LineCap.Round;
+                checkPen.EndCap = LineCap.Round;
+                g.DrawLine(checkPen, 9, 16, 14, 21);
+                g.DrawLine(checkPen, 14, 21, 23, 11);
+            }
 
-            return BitmapToCursorImage(bmp, size / 2, size / 2);
+            cachedCheckmarkCursor = BitmapToCursorImage(bmp, size / 2, size / 2);
+            return cachedCheckmarkCursor;
         }
 
         private static DesktopCursorImage BitmapToCursorImage(Bitmap bmp, int hotX, int hotY)
