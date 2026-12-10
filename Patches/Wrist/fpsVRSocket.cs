@@ -52,6 +52,7 @@ namespace xsoverlay_tweak.Patches.Wrist
         private static readonly Type WorkspaceType = AccessTools.TypeByName("XSOverlay.App.OverlayWorkspace");
         private static readonly PropertyInfo WristResizeRegionsProp = AccessTools.Property(WorkspaceType, "WristResizeRegions");
         private static readonly MethodInfo IsHeldMethod = AccessTools.Method(WorkspaceType, "IsHeld");
+        private static readonly FastInvokeHandler? IsHeldInvoker = IsHeldMethod != null ? HarmonyLib.MethodInvoker.GetHandler(IsHeldMethod) : null;
 
         private static ulong fpsVrHandle;
         private static long lastFindAttemptMs;
@@ -174,10 +175,10 @@ namespace xsoverlay_tweak.Patches.Wrist
 
         private static bool IsWristHeld(object workspace)
         {
-            if (workspace == null || wristOverlay == null || IsHeldMethod == null)
+            if (workspace == null || wristOverlay == null || IsHeldInvoker == null)
                 return false;
 
-            return (IsHeldMethod.Invoke(workspace, [wristOverlay]) as bool?) ?? false;
+            return (IsHeldInvoker(workspace, wristOverlay) as bool?) ?? false;
         }
 
         private static bool EnsureFpsVrHandle(CVROverlay overlay)
