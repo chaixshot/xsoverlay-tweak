@@ -61,13 +61,16 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<bool> OverlayCurveAutoRefresh;
         public static ConfigEntry<bool> OverlayConfirmClose;
         public static ConfigEntry<bool> OverlayAttachSmooth;
-        public static ConfigEntry<bool> WindowToolbarGesture;
-        public static ConfigEntry<bool> WindowToolbarKeyboard;
 
         // Quality of Life
         public static ConfigEntry<int> NotificationLeashedTracker;
         public static ConfigEntry<bool> WebViewWiderScroll;
         public static ConfigEntry<bool> WindowsAccentColor;
+
+        // Window Toolbar
+        public static ConfigEntry<bool> WindowToolbarGesture;
+        public static ConfigEntry<bool> WindowToolbarKeyboard;
+
 
         // Fix
         public static ConfigEntry<bool> CursorJumpFix;
@@ -145,13 +148,15 @@ namespace xsoverlay_tweak.Config
             OverlayAttachSmooth = cfg.Bind("Overlay", "OverlayAttachSmooth", true, "When Capture Overlay is attached to the device, it will add more options to the Window Settings flyout to control Overlay movement behavior, using Position Dampening and Rotation Dampening settings to smooth its movement.");
             OverlayConfirmClose = cfg.Bind("Overlay", "OverlayConfirmClose", false, "Requires pressing the close overlay button three times to close.");
             OverlayCurveAutoRefresh = cfg.Bind("Overlay", "OverlayCurveAutoRefresh", true, "Automatically applies Overlay Curve changes to all active behaviors. For example, when the Overlay Curve setting changes, Overlay Scaling and Overlay Spawning are affected");
-            WindowToolbarGesture = cfg.Bind("Overlay", "WindowToolbarGesture", true, "When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.");
-            WindowToolbarKeyboard = cfg.Bind("Overlay", "WindowToolbarKeyboard", false, "Add a keyboard  summon button to the Capture Overlay Toolbar.");
 
             // Quality of Life
             NotificationLeashedTracker = cfg.Bind("QualityOfLife", "NotificationLeashedTracker", 2, "Notification tracking using leash-like behavior instead of smooth.");
             WebViewWiderScroll = cfg.Bind("QualityOfLife", "WebViewWiderScroll", true, "Makes the WebView scrollbar wider for easier interaction.");
             WindowsAccentColor = cfg.Bind("QualityOfLife", "WindowsAccentColor", true, "Using Windows accent color as XSOverlay accent color.");
+
+            // Window Toolbar
+            WindowToolbarGesture = cfg.Bind("WindowToolbar", "WindowToolbarGesture", true, "When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.");
+            WindowToolbarKeyboard = cfg.Bind("WindowToolbar", "WindowToolbarKeyboard", false, "Add a keyboard  summon button to the Capture Overlay Toolbar.");
 
             // Fix
             CursorJumpFix = cfg.Bind("Fix", "CursorJumpFix", true, "Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.");

@@ -81,13 +81,16 @@ namespace xsoverlay_tweak
                 harmony.CreateClassProcessor(typeof(Patches.Overlay.OverlayAttachSmooth)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Overlay.OverlayConfirmClose)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Overlay.OverlayCurveAutoRefresh)).Patch();
-                harmony.CreateClassProcessor(typeof(Patches.Overlay.WindowToolbarGesture)).Patch();
-                harmony.CreateClassProcessor(typeof(Patches.Overlay.WindowToolbarKeyboard)).Patch();
 
                 // Quality of Life
                 harmony.CreateClassProcessor(typeof(Patches.QualityOfLife.NotificationLeashedTracker)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.QualityOfLife.WebViewWiderScroll)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.QualityOfLife.WindowsAccentColor)).Patch();
+
+                // Window Toolbar
+                harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarGesture)).Patch();
+                harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarKeyboard)).Patch();
+
 
                 // Notification
                 harmony.CreateClassProcessor(typeof(Notification)).Patch();

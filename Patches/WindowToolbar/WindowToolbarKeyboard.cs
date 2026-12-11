@@ -6,7 +6,7 @@ using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.EventBridge;
 
-namespace xsoverlay_tweak.Patches.Overlay
+namespace xsoverlay_tweak.Patches.Toolbar
 {
     [HarmonyPatch]
     internal class WindowToolbarKeyboard

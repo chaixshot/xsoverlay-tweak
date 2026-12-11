@@ -83,8 +83,6 @@ const SECTIONS = [
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.OverlayAttachSmooth', name: 'Overlay Attach Smooth', description: 'When Capture Overlay is attached to the device, it will add more options to the Window Settings flyout to control Overlay movement behavior, using Position Dampening and Rotation Dampening settings to smooth its movement.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.OverlayConfirmClose', name: 'Overlay Confirm Close', description: 'Requires pressing the close overlay button three times to close.', default: false },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.OverlayCurveAutoRefresh', name: 'Overlay Curve Auto Refresh', description: 'Automatically applies Overlay Curve changes to all active behaviors. For example, when the Overlay Curve setting changes, Overlay Scaling and Overlay Spawning are affected', default: true },
-            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarGesture', name: 'Window Toolbar Gesture', description: 'When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.', default: true },
-            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarKeyboard', name: 'Window Toolbar Keyboard', description: 'Add a keyboard summon button to the Capture Overlay Toolbar.', default: false },
         ]
     },
     {
@@ -95,13 +93,19 @@ const SECTIONS = [
         ]
     },
     {
-        name: 'Fix', priority: 10, settings: [
+        name: 'Window Toolbar', priority: 10, settings: [
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarGesture', name: 'Window Toolbar Gesture', description: 'When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarKeyboard', name: 'Window Toolbar Keyboard', description: 'Add a keyboard summon button to the Capture Overlay Toolbar.', default: false },
+        ]
+    },
+    {
+        name: 'Fix', priority: 11, settings: [
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorJumpFix', name: 'Cursor Jump', description: 'Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowListSafety', name: 'Window List Safety', description: 'Prevents crashes and unhandled exceptions by suppressing Windows Graphics Capture COMExceptions when querying window lists', default: true },
         ]
     },
     {
-        name: 'About', priority: 11, settings: [
+        name: 'About', priority: 12, settings: [
             { type: Ui.ComponentType.Text, description: '<br>Version: <<Version>>' },
             { type: Ui.ComponentType.Button, id: 'XSOverlayTweak.CheckForUpdate', name: 'Check for Updates', description: 'Check for the latest version of XSOverlay Tweak.', default: 'arrow-clockwise' },
             { type: Ui.ComponentType.Button, id: 'XSOverlayTweak.OpenGitHub', name: 'Open GitHub', description: 'Visit the XSOverlay Tweak GitHub page.', default: 'github' },
