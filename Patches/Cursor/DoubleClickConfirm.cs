@@ -10,7 +10,6 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using XSOverlay.Graphics;
-using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
@@ -49,8 +48,6 @@ namespace xsoverlay_tweak.Patches.Cursor
         private static readonly FieldInfo PressedDesktopPointField = AccessTools.Field(typeof(ControllerPointer), "pressedDesktopPoint");
         private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
         private static readonly FieldInfo TriggerField = AccessTools.Field(typeof(ControllerPointer), "trigger");
-        private static readonly FieldInfo FrozenSourceField = AccessTools.Field(typeof(ControllerPointer), "frozenSource");
-        private static readonly FieldInfo FrozenUntilField = AccessTools.Field(typeof(ControllerPointer), "frozenUntil");
 
         private static DesktopCursorImage cachedCheckmarkCursor;
         private static readonly DesktopCursorImage[] cachedLoadingCursors = new DesktopCursorImage[21];
@@ -233,14 +230,10 @@ namespace xsoverlay_tweak.Patches.Cursor
         /// <param name="state"></param>
         private static async void FreezePointerForDoubleClick(ControllerPointer instance, DoubleClickState state)
         {
-            float xsoDelayMs = XSOverlayHelper.Settings.DoubleClickDelay * 1000f;
-            if (xsoDelayMs >= Clicker.WinDoubleClickTime)
-                return;
-
             // Track the current session ID to allow breaking out when a double-click or new click occurs
             int currentSession = Interlocked.Increment(ref state.FreezeSessionId);
 
-            FreezePointer(instance);
+            XSOverlayHelper.FreezePointer(instance);
 
             IXrRuntime runtime = XSOverlayHelper.Runtime;
             if (runtime != null)
@@ -269,22 +262,7 @@ namespace xsoverlay_tweak.Patches.Cursor
 
             // Only restore normal pointer state if this freeze session was not canceled or superseded
             if (state.FreezeSessionId == currentSession)
-                UnfreezePointer(instance);
-        }
-
-        private static void FreezePointer(ControllerPointer instance)
-        {
-            if ((instance?.VisualTarget ?? instance?.InteractionTarget) is DesktopOverlay desktopOverlay)
-            {
-                FrozenSourceField?.SetValue(instance, new int?(desktopOverlay.Capture.SourceId));
-                FrozenUntilField?.SetValue(instance, double.PositiveInfinity);
-            }
-        }
-
-        private static void UnfreezePointer(ControllerPointer instance)
-        {
-            FrozenSourceField?.SetValue(instance, null);
-            FrozenUntilField?.SetValue(instance, double.NegativeInfinity);
+                XSOverlayHelper.UnfreezePointer(instance);
         }
 
         private static void SnapAndMovePointer(ControllerPointer instance, DoubleClickState state)

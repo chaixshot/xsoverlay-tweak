@@ -9,6 +9,7 @@ using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
@@ -34,9 +35,6 @@ namespace xsoverlay_tweak.Patches.Pointer
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetCursorPos(out POINT lpPoint);
 
-        private static readonly FieldInfo FrozenSourceField = AccessTools.Field(typeof(ControllerPointer), "frozenSource");
-        private static readonly FieldInfo FrozenUntilField = AccessTools.Field(typeof(ControllerPointer), "frozenUntil");
-        private static readonly FieldInfo FrozenPointField = AccessTools.Field(typeof(ControllerPointer), "frozenPoint");
         private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
 
         private static readonly ConditionalWeakTable<ControllerPointer, LockState> InstanceState = [];
@@ -86,7 +84,6 @@ namespace xsoverlay_tweak.Patches.Pointer
 
             if (!isDesktop)
                 return;
-            DesktopOverlay desktopOverlay = target as DesktopOverlay;
 
             bool isPulled = IsTriggerPulled(__instance, runtime);
             bool isNativeClicked = (HeldField?.GetValue(__instance) as bool?) ?? false;
@@ -99,8 +96,7 @@ namespace xsoverlay_tweak.Patches.Pointer
                 if (state.IsLocked)
                 {
                     state.IsLocked = false;
-                    FrozenSourceField?.SetValue(__instance, null);
-                    FrozenUntilField?.SetValue(__instance, double.NegativeInfinity);
+                    XSOverlayHelper.UnfreezePointer(__instance);
 
                     float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
                     HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
@@ -112,8 +108,7 @@ namespace xsoverlay_tweak.Patches.Pointer
                 {
                     state.IsLocked = false;
                     state.HasReleasedAfterBreak = false;
-                    FrozenSourceField?.SetValue(__instance, null);
-                    FrozenUntilField?.SetValue(__instance, double.NegativeInfinity);
+                    XSOverlayHelper.UnfreezePointer(__instance);
 
                     float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
                     HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
@@ -124,18 +119,9 @@ namespace xsoverlay_tweak.Patches.Pointer
                 state.IsLocked = true;
                 TrackedPose aimPose = runtime.GetAimPose(__instance.Hand);
                 if (aimPose.Valid)
-                {
                     state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
-                }
 
-                FrozenSourceField?.SetValue(__instance, new int?(desktopOverlay.Capture.SourceId));
-                FrozenUntilField?.SetValue(__instance, double.PositiveInfinity);
-
-                if (GetCursorPos(out POINT pt))
-                {
-                    ValueTuple<int, int> cursorPt = new(pt.X, pt.Y);
-                    FrozenPointField?.SetValue(__instance, cursorPt);
-                }
+                XSOverlayHelper.FreezePointer(__instance);
 
                 float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
                 HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);

@@ -8,13 +8,13 @@ using XSOverlay.Overlays.Interaction;
 using XSOverlay.Platform;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
+using xsoverlay_tweak.Utils.EventBridge;
 
 namespace xsoverlay_tweak.Patches.Fix
 {
     [HarmonyPatch]
     internal class CursorJump
     {
-        private static readonly FieldInfo FrozenSourceField = AccessTools.Field(typeof(ControllerPointer), "frozenSource");
         private static readonly MethodInfo LoseDesktopControlMethod = AccessTools.Method(typeof(ControllerPointer), "LoseDesktopControl");
         private static readonly FieldInfo PrimaryField = AccessTools.Field(typeof(DesktopPointerOwnership), "primary");
 
@@ -37,14 +37,14 @@ namespace xsoverlay_tweak.Patches.Fix
             if (oldPrimary != null && oldPrimary != newHand)
             {
                 LoseDesktopControlMethod?.Invoke(oldPrimary, null);
-                FrozenSourceField?.SetValue(oldPrimary, null);
+                XSOverlayHelper.UnfreezePointer(oldPrimary);
             }
 
-            FrozenSourceField?.SetValue(newHand, null);
+            XSOverlayHelper.UnfreezePointer(newHand);
             PrimaryField?.SetValue(owner, newHand);
 
             IOverlayContent target = newHand.InteractionTarget ?? newHand.VisualTarget;
-            if (target is DesktopOverlay desktop && target.Input is IDesktopMouseTarget desktopMouse)
+            if (target is DesktopOverlay && target.Input is IDesktopMouseTarget desktopMouse)
             {
                 try
                 {

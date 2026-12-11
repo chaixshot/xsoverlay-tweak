@@ -3,6 +3,8 @@ using System;
 using System.Reflection;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
+using XSOverlay.Overlays.Content.Desktop;
+using XSOverlay.Overlays.Interaction;
 using XSOverlay.Settings;
 using XSOverlay.XR;
 
@@ -15,8 +17,10 @@ namespace xsoverlay_tweak.Utils.EventBridge
         public static IXrRuntime Runtime;
         public static object Workspace;
 
-        public static event Action<bool> OnToggleLayoutMode;
+        private static readonly FieldInfo FrozenSourceField = AccessTools.Field(typeof(ControllerPointer), "frozenSource");
+        private static readonly FieldInfo FrozenUntilField = AccessTools.Field(typeof(ControllerPointer), "frozenUntil");
 
+        public static event Action<bool> OnToggleLayoutMode;
 
         [HarmonyPatch(typeof(XSOverlay.Settings.SettingsStore), MethodType.Constructor, [typeof(string)])]
         [HarmonyPostfix]
@@ -113,5 +117,21 @@ namespace xsoverlay_tweak.Utils.EventBridge
                 Logger.Error(ex, "Failed reloading UI pages");
             }
         }
+
+        public static void FreezePointer(ControllerPointer instance)
+        {
+            if ((instance?.VisualTarget ?? instance?.InteractionTarget) is DesktopOverlay desktopOverlay)
+            {
+                FrozenSourceField?.SetValue(instance, new int?(desktopOverlay.Capture.SourceId));
+                FrozenUntilField?.SetValue(instance, double.PositiveInfinity);
+            }
+        }
+
+        public static void UnfreezePointer(ControllerPointer instance)
+        {
+            FrozenSourceField?.SetValue(instance, null);
+            FrozenUntilField?.SetValue(instance, double.NegativeInfinity);
+        }
+
     }
 }
