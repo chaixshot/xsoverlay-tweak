@@ -25,24 +25,15 @@ namespace xsoverlay_tweak.Utils.EventBridge
             try
             {
                 Type remoteSessionType = AccessTools.TypeByName("XSOverlay.Browser.Cef.RemoteBrowserSession");
-                if (remoteSessionType != null)
-                {
-                    Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
+                Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
 
-                    MethodInfo receiveMethod = AccessTools.Method(remoteSessionType, "Receive");
-                    if (receiveMethod != null)
-                    {
-                        harmony.Patch(receiveMethod, postfix: new HarmonyMethod(typeof(BrowserRefreshMonitor), nameof(OnRemoteBrowserReceive)));
-                        Logger.Info("Successfully patched RemoteBrowserSession.Receive for browser refresh monitoring.");
-                    }
+                MethodInfo receiveMethod = AccessTools.Method(remoteSessionType, "Receive");
+                harmony.Patch(receiveMethod, postfix: new HarmonyMethod(typeof(BrowserRefreshMonitor), nameof(OnRemoteBrowserReceive)));
+                Logger.Info("Successfully patched RemoteBrowserSession.Receive for browser refresh monitoring.");
 
-                    MethodInfo navigateMethod = AccessTools.Method(remoteSessionType, "Navigate", [typeof(string)]);
-                    if (navigateMethod != null)
-                    {
-                        harmony.Patch(navigateMethod, postfix: new HarmonyMethod(typeof(BrowserRefreshMonitor), nameof(OnSessionNavigate)));
-                        Logger.Info("Successfully patched RemoteBrowserSession.Navigate for browser refresh monitoring.");
-                    }
-                }
+                MethodInfo navigateMethod = AccessTools.Method(remoteSessionType, "Navigate", [typeof(string)]);
+                harmony.Patch(navigateMethod, postfix: new HarmonyMethod(typeof(BrowserRefreshMonitor), nameof(OnSessionNavigate)));
+                Logger.Info("Successfully patched RemoteBrowserSession.Navigate for browser refresh monitoring.");
             }
             catch (Exception ex)
             {
@@ -67,7 +58,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
             }
         }
 
-        public static void OnSessionNavigate(IBrowserSession __instance, string address)
+        private static void OnSessionNavigate(IBrowserSession __instance, string address)
         {
             if (__instance == null)
                 return;
@@ -83,7 +74,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
         }
 
         // Intercept CEF browser messages for page loading & reload completion
-        public static void OnRemoteBrowserReceive(IBrowserSession __instance, object message)
+        private static void OnRemoteBrowserReceive(IBrowserSession __instance, object message)
         {
             if (__instance == null || message == null)
                 return;
@@ -113,7 +104,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
             }
         }
 
-        public static void TriggerPageLoadedForSession(IBrowserSession session)
+        private static void TriggerPageLoadedForSession(IBrowserSession session)
         {
             if (session == null)
                 return;
