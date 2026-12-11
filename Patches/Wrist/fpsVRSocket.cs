@@ -147,7 +147,10 @@ namespace xsoverlay_tweak.Patches.Wrist
             bool isVisible = placement.Visible && placement.Opacity == 1f && wristOverlay.FrameWidth > 0 && wristOverlay.FrameHeight > 0;
 
             if (!isVisible)
+            {
+                firstVisible = true;
                 return;
+            }
 
             if (firstVisible)
             {
@@ -175,6 +178,7 @@ namespace xsoverlay_tweak.Patches.Wrist
         {
             lastTransform = null;
             shouldUpdate = true;
+            firstVisible = true;
         }
 
         private static bool IsWristHeld(object workspace)
