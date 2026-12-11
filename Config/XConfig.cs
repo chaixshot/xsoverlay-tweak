@@ -70,7 +70,18 @@ namespace xsoverlay_tweak.Config
         // Window Toolbar
         public static ConfigEntry<bool> WindowToolbarGesture;
         public static ConfigEntry<bool> WindowToolbarKeyboard;
-
+        public static ConfigEntry<bool> WindowToolbarShortcutCopy;
+        public static ConfigEntry<bool> WindowToolbarShortcutPaste;
+        public static ConfigEntry<bool> WindowToolbarShortcutCut;
+        public static ConfigEntry<bool> WindowToolbarShortcutUndo;
+        public static ConfigEntry<bool> WindowToolbarShortcutRedo;
+        public static ConfigEntry<bool> WindowToolbarShortcutShowDesktop;
+        public static ConfigEntry<bool> WindowToolbarShortcutBack;
+        public static ConfigEntry<bool> WindowToolbarShortcutForward;
+        public static ConfigEntry<bool> WindowToolbarShortcutCloseWindow;
+        public static ConfigEntry<bool> WindowToolbarShortcutCloseApp;
+        public static ConfigEntry<bool> WindowToolbarShortcutTaskView;
+        public static ConfigEntry<bool> WindowToolbarShortcutSwitchWindow;
 
         // Fix
         public static ConfigEntry<bool> CursorJumpFix;
@@ -156,7 +167,19 @@ namespace xsoverlay_tweak.Config
 
             // Window Toolbar
             WindowToolbarGesture = cfg.Bind("WindowToolbar", "WindowToolbarGesture", true, "When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.");
-            WindowToolbarKeyboard = cfg.Bind("WindowToolbar", "WindowToolbarKeyboard", false, "Add a keyboard  summon button to the Capture Overlay Toolbar.");
+            WindowToolbarKeyboard = cfg.Bind("WindowToolbar", "WindowToolbarKeyboard", true, "Add a keyboard  summon button to the Capture Overlay Toolbar.");
+            WindowToolbarShortcutCopy = cfg.Bind("WindowToolbar", "WindowToolbarShortcutCopy", true, "Add a Copy (Ctrl+C) button to the Window Toolbar.");
+            WindowToolbarShortcutPaste = cfg.Bind("WindowToolbar", "WindowToolbarShortcutPaste", true, "Add a Paste (Ctrl+V) button to the Window Toolbar.");
+            WindowToolbarShortcutCut = cfg.Bind("WindowToolbar", "WindowToolbarShortcutCut", true, "Add a Cut (Ctrl+X) button to the Window Toolbar.");
+            WindowToolbarShortcutUndo = cfg.Bind("WindowToolbar", "WindowToolbarShortcutUndo", true, "Add a Undo (Ctrl+Z) button to the Window Toolbar.");
+            WindowToolbarShortcutRedo = cfg.Bind("WindowToolbar", "WindowToolbarShortcutRedo", true, "Add a Redo (Ctrl+Y) button to the Window Toolbar.");
+            WindowToolbarShortcutShowDesktop = cfg.Bind("WindowToolbar", "WindowToolbarShortcutShowDesktop", true, "Add a Show Desktop (Win+D) button to the Window Toolbar.");
+            WindowToolbarShortcutBack = cfg.Bind("WindowToolbar", "WindowToolbarShortcutBack", true, "Add a Back (Alt+Left) button to the Window Toolbar.");
+            WindowToolbarShortcutForward = cfg.Bind("WindowToolbar", "WindowToolbarShortcutForward", true, "Add a Forward (Alt+Right) button to the Window Toolbar.");
+            WindowToolbarShortcutCloseWindow = cfg.Bind("WindowToolbar", "WindowToolbarShortcutCloseWindow", true, "Add a Close Window (Ctrl+W) button to the Window Toolbar.");
+            WindowToolbarShortcutCloseApp = cfg.Bind("WindowToolbar", "WindowToolbarShortcutCloseApp", true, "Add a Close Application (Alt+F4) button to the Window Toolbar.");
+            WindowToolbarShortcutTaskView = cfg.Bind("WindowToolbar", "WindowToolbarShortcutTaskView", true, "Add a Task View (Win+Tab) button to the Window Toolbar.");
+            WindowToolbarShortcutSwitchWindow = cfg.Bind("WindowToolbar", "WindowToolbarShortcutSwitchWindow", true, "Add a Switch Window (Alt+Tab) button to the Window Toolbar.");
 
             // Fix
             CursorJumpFix = cfg.Bind("Fix", "CursorJumpFix", true, "Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.");

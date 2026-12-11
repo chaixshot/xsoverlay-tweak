@@ -94,8 +94,21 @@ const SECTIONS = [
     },
     {
         name: 'Window Toolbar', priority: 10, settings: [
-            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarGesture', name: 'Window Toolbar Gesture', description: 'When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.', default: true },
-            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarKeyboard', name: 'Window Toolbar Keyboard', description: 'Add a keyboard summon button to the Capture Overlay Toolbar.', default: false },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarCurve', name: 'Toolbar Curve', description: 'Make Window Toolbar Overlay curve along with the target attached overlay.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarGesture', name: 'Toolbar Gesture', description: 'When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarKeyboard', name: 'Toolbar Keyboard', description: 'Add a keyboard summon button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutCopy', name: 'Copy Shortcut', description: 'Add a Copy (Ctrl+C) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutPaste', name: 'Paste Shortcut', description: 'Add a Paste (Ctrl+V) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutCut', name: 'Cut Shortcut', description: 'Add a Cut (Ctrl+X) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutUndo', name: 'Undo Shortcut', description: 'Add an Undo (Ctrl+Z) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutRedo', name: 'Redo Shortcut', description: 'Add a Redo (Ctrl+Y) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutShowDesktop', name: 'Show Desktop Shortcut', description: 'Add a Show Desktop (Win+D) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutBack', name: 'Back Shortcut', description: 'Add a Back (Alt+Left) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutForward', name: 'Forward Shortcut', description: 'Add a Forward (Alt+Right) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutCloseWindow', name: 'Close Window Shortcut', description: 'Add a Close Window (Ctrl+W) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutCloseApp', name: 'Close Application Shortcut', description: 'Add a Close Application (Alt+F4) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutTaskView', name: 'Task View Shortcut', description: 'Add a Task View (Win+Tab) button to the Capture Overlay Toolbar.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutSwitchWindow', name: 'Switch Window Shortcut', description: 'Add a Switch Window (Alt+Tab) button to the Capture Overlay Toolbar.', default: true },
         ]
     },
     {

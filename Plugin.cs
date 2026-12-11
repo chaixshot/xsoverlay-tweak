@@ -91,6 +91,7 @@ namespace xsoverlay_tweak
                 // Window Toolbar
                 harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarGesture)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarKeyboard)).Patch();
+                harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarShortcuts)).Patch();
 
 
                 // Notification

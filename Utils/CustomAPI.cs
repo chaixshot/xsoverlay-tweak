@@ -67,6 +67,7 @@ namespace xsoverlay_tweak.Utils
                 {
                     case "tweak_togglemediaplayer":
                     case "tweak_toggleperformancestats":
+                    case "tweak_windowtoolbarshortcut":
                         {
                             if (UnhandledField(__instance)?.GetValue(__instance) is HashSet<string> unhandled)
                                 lock (unhandled) { unhandled.Add(command); }
