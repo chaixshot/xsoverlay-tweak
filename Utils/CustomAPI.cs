@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Text.Json;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
 using xsoverlay_tweak.Utils.EventBridge;
@@ -14,8 +13,7 @@ namespace xsoverlay_tweak.Utils
     {
         private static bool isPrepared = false;
 
-        public static event Action<bool, bool> OnToggleMediaPlayer;
-        public static event Action<bool> OnStartStopPerformanceMonitor;
+        public static event Action<string, string> OnCommandReceived;
 
         private static PropertyInfo commandPropCache;
         private static PropertyInfo CommandProp(object obj) => commandPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Command") : null);
@@ -30,6 +28,11 @@ namespace xsoverlay_tweak.Utils
         {
             public bool Visible { get; set; }
             public bool ByClick { get; set; }
+        }
+
+        public class ShortcutPayload
+        {
+            public string Action { get; set; }
         }
 
         [HarmonyPrepare]
@@ -48,7 +51,6 @@ namespace xsoverlay_tweak.Utils
             };
         }
 
-
         [HarmonyPatch("XSOverlay.App.HostCommands", "Dispatch")]
         [HarmonyPrefix]
         public static void HandleCustomApiCommandsOnDispatch(object __instance, object message)
@@ -58,25 +60,19 @@ namespace xsoverlay_tweak.Utils
                 string command = CommandProp(message)?.GetValue(message) as string;
                 string jsonData = JsonDataProp(message)?.GetValue(message) as string;
 
-                if (!string.IsNullOrEmpty(command))
+                if (string.IsNullOrEmpty(command))
+                    return;
+
+                switch (command.ToLowerInvariant())
                 {
-                    if (string.Equals(command, "Tweak_ToggleMediaPlayer", StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (UnhandledField(__instance)?.GetValue(__instance) is HashSet<string> unhandled)
-                            lock (unhandled) { unhandled.Add(command); }
-
-                        ToggleMediaPlayerPayload payload = JsonSerializer.Deserialize<ToggleMediaPlayerPayload>(jsonData ?? "{}");
-                        OnToggleMediaPlayer?.Invoke(payload.Visible, payload.ByClick);
-                    }
-                    else if (string.Equals(command, "Tweak_TogglePerformanceStats", StringComparison.OrdinalIgnoreCase))
-                    {
-                        if (UnhandledField(__instance)?.GetValue(__instance) is HashSet<string> unhandled)
-                            lock (unhandled) { unhandled.Add(command); }
-
-
-                        ToggleMediaPlayerPayload payload = JsonSerializer.Deserialize<ToggleMediaPlayerPayload>(jsonData ?? "{}");
-                        OnStartStopPerformanceMonitor?.Invoke(payload.Visible);
-                    }
+                    case "tweak_togglemediaplayer":
+                    case "tweak_toggleperformancestats":
+                        {
+                            if (UnhandledField(__instance)?.GetValue(__instance) is HashSet<string> unhandled)
+                                lock (unhandled) { unhandled.Add(command); }
+                            OnCommandReceived?.Invoke(command, jsonData);
+                            break;
+                        }
                 }
             }
             catch (Exception ex)

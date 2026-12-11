@@ -93,20 +93,24 @@ namespace xsoverlay_tweak.Patches.Wrist
                 ResetCachedTransform();
             };
 
-            CustomAPI.OnStartStopPerformanceMonitor += (enable) =>
+            CustomAPI.OnCommandReceived += (command, jsonData) =>
             {
                 if (!IsEnabled())
                     return;
-                isPerformanceMonitor = enable;
-                ResetCachedTransform();
-            };
 
-            CustomAPI.OnToggleMediaPlayer += (enable, byClick) =>
-            {
-                if (!IsEnabled())
-                    return;
-                isMediaPlayer = enable;
-                ResetCachedTransform();
+                if (string.Equals(command, "Tweak_TogglePerformanceStats", StringComparison.OrdinalIgnoreCase))
+                {
+                    var payload = System.Text.Json.JsonSerializer.Deserialize<CustomAPI.ToggleMediaPlayerPayload>(jsonData ?? "{}");
+                    isPerformanceMonitor = payload.Visible;
+                    ResetCachedTransform();
+                }
+
+                if (string.Equals(command, "Tweak_ToggleMediaPlayer", StringComparison.OrdinalIgnoreCase))
+                {
+                    var payload = System.Text.Json.JsonSerializer.Deserialize<CustomAPI.ToggleMediaPlayerPayload>(jsonData ?? "{}");
+                    isMediaPlayer = payload.Visible;
+                    ResetCachedTransform();
+                }
             };
 
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
