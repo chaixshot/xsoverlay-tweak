@@ -20,6 +20,7 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<int> InactivePointerOpacity;
         public static ConfigEntry<int> PointerScaleMultiply;
         public static ConfigEntry<int> PullTriggerPointerLock;
+        public static ConfigEntry<int> PullTriggerPointerLockHaptic;
         public static ConfigEntry<bool> TwoHandedMode;
 
         // Wrist
@@ -53,7 +54,6 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<int> KeyboardPressHaptic;
         public static ConfigEntry<int> OverlaySwapHaptic;
         public static ConfigEntry<bool> StickyKeyHaptic;
-        public static ConfigEntry<int> PullTriggerPointerLockHaptic;
         public static ConfigEntry<bool> ToggleEditModeHaptic;
 
         // Overlay
@@ -119,6 +119,7 @@ namespace xsoverlay_tweak.Config
             InactivePointerOpacity = cfg.Bind("Pointer", "InactivePointerOpacity", 50, "Sets the opacity level for the inactive hand's Pointer.");
             PointerScaleMultiply = cfg.Bind("Pointer", "PointerScaleMultiply", 100, "Multiplier for the Pointer scale relative to the global XSOverlay setting.");
             PullTriggerPointerLock = cfg.Bind("Pointer", "PullTriggerPointerLock", 3, "Locks/Smooths the Pointer while the Trigger is held for easier double clicking.\n\n- Uses the Trigger Value from SteamVR Input and Double Click Delay from XSOverlay settings.");
+            PullTriggerPointerLockHaptic = cfg.Bind("Pointer", "PullTriggerPointerLockHaptic", 30, "Plays a haptic feedback when Pull Trigger Pointer Lock.");
             TwoHandedMode = cfg.Bind("Pointer", "TwoHandedMode", false, "Allow both hands to become active hands at the same time to perform a Click simultaneously for two-hand interaction.");
 
             // Wrist
@@ -152,7 +153,6 @@ namespace xsoverlay_tweak.Config
             KeyboardPressHaptic = cfg.Bind("Haptic", "KeyboardPressHaptic", 30, "Plays a haptic feedback when Pointer is pressing a Keyboard key.");
             OverlaySwapHaptic = cfg.Bind("Haptic", "OverlaySwapHaptic", 30, "Plays a haptic feedback when Pointer is switching Overlay.");
             StickyKeyHaptic = cfg.Bind("Haptic", "StickyKeyHaptic", true, "Plays a haptic feedback when keyboard key is sticky.");
-            PullTriggerPointerLockHaptic = cfg.Bind("Haptic", "PullTriggerPointerLockHaptic", 30, "Plays a haptic feedback when Pull Trigger Pointer Lock.");
             ToggleEditModeHaptic = cfg.Bind("Haptic", "ToggleEditModeHaptic", true, "Plays a haptic feedback when toggle Layout Mode.");
 
             // Overlay
