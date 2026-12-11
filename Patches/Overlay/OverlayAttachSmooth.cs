@@ -88,6 +88,8 @@ namespace xsoverlay_tweak.Patches.Overlay
                 return;
             isPrepared = true;
 
+            LocalizationHelper.Add(["Distance", "Angle", "Stop Threshold", "Smooth Speed", "Smooth", "Lock Roll", "Lock Hover"]);
+
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
                 if (IsEnabled() && string.Equals(name, "WindowSettings", StringComparison.OrdinalIgnoreCase))
@@ -255,16 +257,6 @@ namespace xsoverlay_tweak.Patches.Overlay
                     const drawer = document.querySelector('.drawer-view');
                     if (!drawer || document.getElementById('tweakLockHoverTile'))
                         return;
-
-                    if (window.context && window.context.languageMap) {
-                        window.context.languageMap['Distance'] = 'Distance';
-                        window.context.languageMap['Angle'] = 'Angle';
-                        window.context.languageMap['Stop Threshold'] = 'Stop Threshold';
-                        window.context.languageMap['Smooth Speed'] = 'Smooth Speed';
-                        window.context.languageMap['Smooth'] = 'Smooth';
-                        window.context.languageMap['Lock Roll'] = 'Lock Roll';
-                        window.context.languageMap['Lock Hover'] = 'Lock Hover';
-                    }
 
                     if (sliderGrid) sliderGrid.style.flex = 'none';
                     drawer.style.overflowY = 'auto';

@@ -80,6 +80,9 @@
     <Reference Include="XSOverlay.Settings">
       <HintPath>$(XSOverlayAppCore)\XSOverlay.Settings.dll</HintPath>
     </Reference>
+    <Reference Include="XSOverlay.UI">
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.UI.dll</HintPath>
+    </Reference>
     <Reference Include="XSOverlay.Speech">
       <HintPath>$(XSOverlayAppCore)\XSOverlay.Speech.dll</HintPath>
     </Reference>
