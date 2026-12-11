@@ -90,10 +90,10 @@ namespace xsoverlay_tweak
                 harmony.CreateClassProcessor(typeof(Patches.QualityOfLife.WindowsAccentColor)).Patch();
 
                 // Window Toolbar
+                harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarCurve)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarGesture)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarKeyboard)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Toolbar.WindowToolbarShortcuts)).Patch();
-
 
                 // Notification
                 harmony.CreateClassProcessor(typeof(Notification)).Patch();
