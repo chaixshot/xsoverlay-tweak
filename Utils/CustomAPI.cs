@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -13,7 +13,10 @@ namespace xsoverlay_tweak.Utils
     {
         private static bool isPrepared = false;
 
-        public static event Action<string, string> OnCommandReceived;
+        public static event Action<object, object, string, string> OnCommandReceived;
+
+        private static PropertyInfo senderPropCache;
+        public static PropertyInfo SenderProp(object obj) => senderPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Sender") : null);
 
         private static PropertyInfo commandPropCache;
         private static PropertyInfo CommandProp(object obj) => commandPropCache ??= (obj != null ? AccessTools.Property(obj.GetType(), "Command") : null);
@@ -23,6 +26,9 @@ namespace xsoverlay_tweak.Utils
 
         private static FieldInfo unhandledFieldCache;
         private static FieldInfo UnhandledField(object hostCommands) => unhandledFieldCache ??= (hostCommands != null ? AccessTools.Field(hostCommands.GetType(), "unhandled") : null);
+
+        private static MethodInfo replyMethodCache;
+        public static MethodInfo ReplyMethod(object hostCommands) => replyMethodCache ??= (hostCommands != null ? AccessTools.Method(hostCommands.GetType(), "Reply", [typeof(string), typeof(string), typeof(object), typeof(string), typeof(string)]) : null);
 
         public class ToggleMediaPlayerPayload
         {
@@ -68,10 +74,11 @@ namespace xsoverlay_tweak.Utils
                     case "tweak_togglemediaplayer":
                     case "tweak_toggleperformancestats":
                     case "tweak_windowtoolbarshortcut":
+                    case "tweak_requestwindowprocesses":
                         {
                             if (UnhandledField(__instance)?.GetValue(__instance) is HashSet<string> unhandled)
                                 lock (unhandled) { unhandled.Add(command); }
-                            OnCommandReceived?.Invoke(command, jsonData);
+                            OnCommandReceived?.Invoke(__instance, message, command, jsonData);
                             break;
                         }
                 }

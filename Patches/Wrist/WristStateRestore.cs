@@ -20,7 +20,7 @@ namespace xsoverlay_tweak.Patches.Wrist
                 return;
             isPrepared = true;
 
-            CustomAPI.OnCommandReceived += (command, jsonData) =>
+            CustomAPI.OnCommandReceived += (instance, message, command, jsonData) =>
             {
                 if (!IsEnabled())
                     return;

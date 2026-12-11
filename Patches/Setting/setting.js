@@ -7,6 +7,11 @@ try {
 const Ui = window.Ui;
 const Api = window.Api;
 
+const ITEM_LIST_TYPE = 8;
+if (Ui.ComponentType) {
+    Ui.ComponentType.Item ??= ITEM_LIST_TYPE;
+}
+
 // --- Configuration ---
 const CONFIG = {
     pageId: 'Page_XSOverlayTWEAK',
@@ -65,6 +70,7 @@ const SECTIONS = [
             { type: Ui.ComponentType.Dropdown, id: 'XSOverlayTweak.FocusWindowElevated', name: 'Elevated', description: 'Do action when the focused window is running as Administrator and XSOverlay is running as User to prevent interaction deadlock.', default: 'Show Task View', options: ['Nothing', 'Show Task View', 'Show Start Menu'] },
             { type: Ui.ComponentType.Dropdown, id: 'XSOverlayTweak.FocusWindowHang', name: 'Hang', description: 'Do action when the focused window is hung or not responding to prevent interaction deadlock.', default: 'Show Task View', options: ['Nothing', 'Show Task View', 'Show Start Menu'] },
             { type: Ui.ComponentType.Dropdown, id: 'XSOverlayTweak.FocusWindowFullscreen', name: 'Fullscreen', description: 'Do action if the current focused or game window is in fullscreen mode when toggling on Layout Mode.', default: 'Show Task View', options: ['Nothing', 'Show Task View', 'Show Start Menu', 'Minimize Window'] },
+                { type: Ui.ComponentType.Item, id: 'XSOverlayTweak.FocusWindowFullscreenExcludes', name: 'Fullscreen Excludes', description: 'Windows excluded from Focus Window Fullscreen handling', default: '[]', reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.FocusWindowFullscreen', [1, 2, 3]), emptyText: 'No excluded processes.', requestCommand: 'Tweak_RequestWindowProcesses', responseCommand: 'Tweak_WindowProcesses', pickerTitle: 'Running Windows', emptyPickerText: 'No open windows found.', itemIcon: 'bi-window', itemKey: 'ProcessName', titleKey: 'Title', paddingLeft: '30px' },
         ]
     },
     {
@@ -214,45 +220,260 @@ const syncReliant = (targetBg = null) => {
     });
 };
 
-const addSetting = (sectionObj, type, id, name, desc, defaultValue, opts, opts1, reliesOnSetting) => {
-    const setting = new Ui.Setting(type, name, desc, defaultValue, opts, opts1, reliesOnSetting);
-    setting.internalName = id;
-    setting.sectionID = sectionObj.Name;
+const itemLists = new Map();
+const parseListItems = (val) => {
+    if (Array.isArray(val)) return val;
+    if (typeof val !== 'string' || !val.trim()) return [];
+    try { const parsed = JSON.parse(val); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+};
+
+const createItemListSetting = (setting, defaultValue, parent) => {
+    const id = setting.internalName;
+    const cfg = {
+        emptyText: setting.emptyText ?? 'No list.',
+        requestCommand: setting.requestCommand ?? '',
+        responseCommand: setting.responseCommand ?? '',
+        pickerTitle: setting.pickerTitle ?? 'Title',
+        emptyPickerText: setting.emptyPickerText ?? 'Empty.',
+        itemIcon: setting.itemIcon ?? 'bi-window',
+        itemKey: setting.itemKey ?? 'Item',
+        titleKey: setting.titleKey ?? 'Title',
+        buildItem: typeof setting.buildItem === 'function' ? setting.buildItem : null
+    };
+
+    let items = parseListItems(defaultValue);
+    let processes = [];
+    let pickerOpen = false;
+    let loading = false;
+
+    const wrapper = Ui.CreateElement(parent, 'div', ['container-stretch-padding']);
+    wrapper.id = id;
+    wrapper.setAttribute('uitype', 'itemList');
+    wrapper.setAttribute('sectionID', setting.sectionID);
+    if (setting.reliesOnSettingToBeVisible != null)
+        wrapper.setAttribute('reliesOnSetting', JSON.stringify(setting.reliesOnSettingToBeVisible));
+
+    const headerRow = Ui.CreateElement(wrapper, 'div', ['flex-row']);
+    headerRow.style.cssText = 'min-height:56px; align-items:center;';
+    const label = Ui.CreateElement(headerRow, 'div', ['theme-font-contrast', 'whitespace-pre']);
+    label.textContent = setting.translationKey ?? id;
+    if (label.textContent) label.setAttribute('translationKey', label.textContent);
+
+    const addBtn = Ui.CreateElement(headerRow, 'button', ['settings-button-basic']);
+    addBtn.type = 'button';
+    addBtn.style.cssText = 'width:auto; height:34px; padding:0 12px; margin:0; display:inline-flex; align-items:center; gap:6px; color:var(--theme-contrasting); font-size:14px; cursor:pointer;';
+    addBtn.innerHTML = '<i class="bi bi-plus-lg"></i><span>Add</span>';
+
+    const picker = Ui.CreateElement(wrapper, 'div', []);
+    picker.style.cssText = 'display:none; flex-direction:column; gap:6px; margin-top:8px; padding:8px; border-radius:8px; background:var(--theme-dark); border:1px solid var(--theme-hi);';
+
+    const pickerHeader = Ui.CreateElement(picker, 'div', ['flex-row']);
+    const pickerTitle = Ui.CreateElement(pickerHeader, 'div', ['theme-font-contrast']);
+    pickerTitle.textContent = cfg.pickerTitle;
+    pickerTitle.style.cssText = 'font-size:13px; font-weight:bold; color:var(--theme-accent);';
+
+    const pickerActions = Ui.CreateElement(pickerHeader, 'div', []);
+    pickerActions.style.cssText = 'display:flex; gap:6px;';
+    const makeMiniBtn = (iconClass, title, onClick) => {
+        const b = Ui.CreateElement(pickerActions, 'button', ['settings-button-basic']);
+        b.type = 'button';
+        b.title = title;
+        b.style.cssText = 'width:28px; height:28px; margin:0; padding:0; display:inline-flex; align-items:center; justify-content:center; color:var(--theme-contrasting); font-size:13px; cursor:pointer;';
+        b.innerHTML = `<i class="bi ${iconClass}"></i>`;
+        b.addEventListener('click', () => { setTimeout(() => b.blur(), 100); onClick(); });
+        return b;
+    };
+
+    const pickerList = Ui.CreateElement(picker, 'div', []);
+    pickerList.style.cssText = 'max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;';
+
+    const listEl = Ui.CreateElement(wrapper, 'div', []);
+    listEl.style.cssText = 'display:flex; flex-direction:column; gap:6px; margin-top:8px;';
+
+    const lowerKey = cfg.itemKey.charAt(0).toLowerCase() + cfg.itemKey.slice(1);
+    const lowerTitleKey = cfg.titleKey.charAt(0).toLowerCase() + cfg.titleKey.slice(1);
+    const procNameOf = (item) => (item?.[cfg.itemKey] ?? item?.[lowerKey] ?? '').trim();
+    const titleOf = (item) => (item?.[cfg.titleKey] ?? item?.[lowerTitleKey] ?? '').trim();
+
+    const saveItems = () => {
+        Api.Send(setting.command, JSON.stringify({ internalName: id, value: JSON.stringify(items), fullUpdate: true }), null);
+        renderList();
+        if (pickerOpen) renderPicker();
+    };
+
+    const renderList = () => {
+        listEl.replaceChildren();
+        if (items.length === 0) {
+            const empty = Ui.CreateElement(listEl, 'div', []);
+            empty.innerHTML = cfg.emptyText;
+            empty.style.cssText = 'font-size:12px; opacity:0.55; color:var(--theme-contrasting); padding:2px 0;';
+            return;
+        }
+        items.forEach((item, idx) => {
+            const proc = procNameOf(item);
+            const title = titleOf(item);
+            const row = Ui.CreateElement(listEl, 'div', []);
+            row.style.cssText = 'display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:8px; background:var(--theme-mid);';
+
+            const icon = Ui.CreateElement(row, 'div', []);
+            icon.style.cssText = 'width:28px; height:28px; border-radius:6px; background:var(--theme-dark); color:var(--theme-contrasting); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:14px;';
+            icon.innerHTML = `<i class="bi ${cfg.itemIcon}"></i>`;
+
+            const text = Ui.CreateElement(row, 'div', []);
+            text.style.cssText = 'flex:1; min-width:0; display:flex; flex-direction:column;';
+            const nameEl = Ui.CreateElement(text, 'div', []);
+            nameEl.textContent = proc || '(Unknown)';
+            nameEl.style.cssText = 'font-size:14px; font-weight:bold; color:var(--theme-contrasting); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+            if (title && title.toLowerCase() !== proc.toLowerCase()) {
+                const sub = Ui.CreateElement(text, 'div', []);
+                sub.textContent = title;
+                sub.style.cssText = 'font-size:11px; opacity:0.65; color:var(--theme-contrasting); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+            }
+
+            const rmBtn = Ui.CreateElement(row, 'button', ['settings-button-basic']);
+            rmBtn.type = 'button';
+            rmBtn.title = 'Remove';
+            rmBtn.style.cssText = 'width:28px; height:28px; margin:0; padding:0; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--theme-hi); color:var(--theme-contrasting); font-size:13px; cursor:pointer;';
+            rmBtn.innerHTML = '<i class="bi bi-x-lg"></i>';
+            rmBtn.addEventListener('click', () => {
+                items.splice(idx, 1);
+                saveItems();
+            });
+        });
+    };
+
+    const renderPicker = () => {
+        pickerList.replaceChildren();
+        if (loading) {
+            const msg = Ui.CreateElement(pickerList, 'div', []);
+            msg.textContent = 'Loading windows...';
+            msg.style.cssText = 'font-size:12px; opacity:0.7; color:var(--theme-contrasting); padding:6px;';
+            return;
+        }
+        if (processes.length === 0) {
+            const msg = Ui.CreateElement(pickerList, 'div', []);
+            msg.textContent = cfg.emptyPickerText;
+            msg.style.cssText = 'font-size:12px; opacity:0.7; color:var(--theme-contrasting); padding:6px;';
+            return;
+        }
+        processes.forEach(p => {
+            const proc = procNameOf(p);
+            const title = titleOf(p);
+            const exists = items.some(x => procNameOf(x).toLowerCase() === proc.toLowerCase());
+
+            const opt = Ui.CreateElement(pickerList, 'button', ['settings-button-basic']);
+            opt.type = 'button';
+            opt.disabled = exists;
+            opt.style.cssText = `width:100%; height:auto; min-height:38px; margin:0; padding:6px 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; cursor:${exists ? 'default' : 'pointer'}; opacity:${exists ? '0.45' : '1'};`;
+
+            const info = Ui.CreateElement(opt, 'div', []);
+            info.style.cssText = 'flex:1; min-width:0; display:flex; flex-direction:column;';
+            const pName = Ui.CreateElement(info, 'div', []);
+            pName.textContent = proc;
+            pName.style.cssText = 'font-size:13px; font-weight:bold; color:var(--theme-contrasting); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+            if (title) {
+                const pTitle = Ui.CreateElement(info, 'div', []);
+                pTitle.textContent = title;
+                pTitle.style.cssText = 'font-size:11px; opacity:0.65; color:var(--theme-contrasting); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+            }
+
+            const mark = Ui.CreateElement(opt, 'i', ['bi', exists ? 'bi-check-lg' : 'bi-plus-lg']);
+            mark.style.cssText = 'font-size:14px; color:var(--theme-accent); flex-shrink:0;';
+
+            if (!exists) {
+                opt.addEventListener('click', () => {
+                    const newEntry = cfg.buildItem
+                        ? cfg.buildItem(p, { proc, title })
+                        : { [cfg.itemKey]: proc, [cfg.titleKey]: title, Enabled: true };
+                    items.push(newEntry);
+                    saveItems();
+                });
+            }
+        });
+    };
+
+    const requestProcesses = () => {
+        if (!cfg.requestCommand) return;
+        loading = true;
+        renderPicker();
+        Api.Send(cfg.requestCommand, null, null);
+    };
+
+    makeMiniBtn('bi-arrow-clockwise', 'Refresh', requestProcesses);
+    makeMiniBtn('bi-x-lg', 'Close', () => { pickerOpen = false; picker.style.display = 'none'; });
+
+    addBtn.addEventListener('click', () => {
+        setTimeout(() => addBtn.blur(), 100);
+        pickerOpen = !pickerOpen;
+        picker.style.display = pickerOpen ? 'flex' : 'none';
+        if (pickerOpen) requestProcesses();
+    });
+
+    renderList();
+    itemLists.set(id, {
+        responseCommand: cfg.responseCommand,
+        setItems: (val) => { items = parseListItems(val); renderList(); if (pickerOpen) renderPicker(); },
+        setProcesses: (list) => { loading = false; processes = Array.isArray(list) ? list : []; if (pickerOpen) renderPicker(); }
+    });
+};
+
+
+const addSetting = (sectionObj, set) => {
+    const { type, id, name, description, default: defaultValue, options, unit, reliesOnSetting, paddingLeft } = set;
+    const setting = new Ui.Setting(type, name, description, defaultValue, options, unit, reliesOnSetting);
     const startIdx = sectionObj.Background.children.length;
 
+    Object.keys(set).forEach((key) => {
+        if (key !== 'type' && key !== 'id' && set[key] !== undefined) {
+            setting[key] = set[key];
+        }
+    });
+
+    setting.internalName = id;
+    setting.sectionID = sectionObj.Name;
+
     const componentCreators = {
-        [Ui.ComponentType.Toggle]: () => Ui.Toggle(setting, defaultValue, opts, sectionObj.Background),
+        [Ui.ComponentType.Toggle]: () => Ui.Toggle(setting, defaultValue, options, sectionObj.Background),
         [Ui.ComponentType.Button]: () => Ui.Button(setting, sectionObj.Background),
         [Ui.ComponentType.Slider]: () => {
-            Ui.Slider(setting, defaultValue, opts, opts1, sectionObj.Background, 300);
+            Ui.Slider(setting, defaultValue, options, unit, sectionObj.Background, 300);
             const el = document.getElementById(id);
             if (el) Ui.UpdateSliderUI(el, defaultValue);
         },
         [Ui.ComponentType.Dropdown]: () => {
             if (Ui.SettingDropdown) {
-                Ui.SettingDropdown(setting, defaultValue, opts, sectionObj.Background, 300);
+                Ui.SettingDropdown(setting, defaultValue, options, sectionObj.Background, 300);
             } else if (Ui.Dropdown) {
-                Ui.Dropdown(sectionObj.Background, 'down', opts, defaultValue, 38, 7, 300);
+                Ui.Dropdown(sectionObj.Background, 'down', options, defaultValue, 38, 7, 300);
             }
-        }
+        },
+        [ITEM_LIST_TYPE]: () => createItemListSetting(setting, defaultValue, sectionObj.Background)
     };
 
     if (componentCreators[type]) componentCreators[type]();
-    if (desc || type === Ui.ComponentType.Text) {
+    if (description || type === Ui.ComponentType.Text) {
         const descId = id ? id + '_Desc' : null;
-        Ui.Description(sectionObj.Background, desc || '', true, descId);
+        Ui.Description(sectionObj.Background, description || '', true, descId);
         const descEl = descId
             ? document.getElementById(descId)
             : sectionObj.Background.querySelector('.description-container:last-child .description-text');
-        if (descEl && desc) {
-            descEl.innerHTML = desc;
+        if (descEl && description) {
+            descEl.innerHTML = description;
         }
     }
 
     Ui.Divider(sectionObj.Background, 'divider', id);
 
+    const nodes = Array.from(sectionObj.Background.children).slice(startIdx);
+
+    if (paddingLeft != null) {
+        const padVal = typeof paddingLeft === 'number' ? `${paddingLeft}px` : paddingLeft;
+        nodes.forEach(n => {
+            n.style.paddingLeft = padVal;
+        });
+    }
+
     if (reliesOnSetting?.name != null) {
-        const nodes = Array.from(sectionObj.Background.children).slice(startIdx);
         nodes.forEach(n => {
             n.removeAttribute('reliesOnSetting');
             n.querySelectorAll('[reliesOnSetting]').forEach(el => el.removeAttribute('reliesOnSetting'));
@@ -289,7 +510,7 @@ SECTIONS.forEach((s) => {
     bg.appendChild(secHeader);
 
     s.settings.forEach(set => {
-        addSetting(section, set.type, set.id, set.name, set.description, set.default, set.options, set.unit, set.reliesOnSetting);
+        addSetting(section, set);
     });
 
     if (isCollapsible) {
@@ -357,7 +578,21 @@ const hookSocketReliant = (sock) => {
     if (!sock || sock.__xsoReliant) return;
     sock.__xsoReliant = true;
     sock.addEventListener('message', e => {
-        try { if (Api.Parse(e)?.Command === 'UpdateSettings') queueMicrotask(() => syncReliant()); } catch (_) {}
+        try {
+            const decoded = Api.Parse(e);
+            if (decoded?.Command === 'UpdateSettings') {
+                queueMicrotask(() => syncReliant());
+                itemLists.forEach((ctrl, key) => {
+                    if (decoded.JsonData && key in decoded.JsonData) ctrl.setItems(decoded.JsonData[key]);
+                });
+            } else {
+                itemLists.forEach(ctrl => {
+                    if (ctrl.responseCommand && decoded?.Command === ctrl.responseCommand) {
+                        ctrl.setProcesses(decoded.JsonData);
+                    }
+                });
+            }
+        } catch (_) {}
     });
 };
 

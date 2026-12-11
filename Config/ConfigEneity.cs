@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Config
@@ -44,7 +45,7 @@ namespace xsoverlay_tweak.Config
         public object BoxedValue
         {
             get => Value;
-            set => Value = (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
+            set => Value = value is T typed ? typed : (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
         }
 
         public T Value
@@ -261,6 +262,11 @@ namespace xsoverlay_tweak.Config
             }
         }
 
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
         internal static string Serialize(object value)
         {
             if (value == null)
@@ -268,11 +274,13 @@ namespace xsoverlay_tweak.Config
 
             return value switch
             {
+                string s => s,
                 bool b => b ? "true" : "false",
                 float f => f.ToString(CultureInfo.InvariantCulture),
                 double d => d.ToString(CultureInfo.InvariantCulture),
+                Enum e => e.ToString(),
                 IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-                _ => value.ToString() ?? string.Empty
+                _ => JsonSerializer.Serialize(value)
             };
         }
 
@@ -320,8 +328,31 @@ namespace xsoverlay_tweak.Config
 
             try
             {
-                value = (T)Convert.ChangeType(raw, targetType, CultureInfo.InvariantCulture);
-                return true;
+                if (targetType.IsEnum)
+                {
+                    if (Enum.TryParse(targetType, raw, true, out object parsedEnum))
+                    {
+                        value = (T)parsedEnum;
+                        return true;
+                    }
+                    value = default;
+                    return false;
+                }
+
+                if (typeof(IConvertible).IsAssignableFrom(targetType))
+                {
+                    value = (T)Convert.ChangeType(raw, targetType, CultureInfo.InvariantCulture);
+                    return true;
+                }
+
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    value = default;
+                    return false;
+                }
+
+                value = JsonSerializer.Deserialize<T>(raw, JsonOptions);
+                return value != null;
             }
             catch
             {

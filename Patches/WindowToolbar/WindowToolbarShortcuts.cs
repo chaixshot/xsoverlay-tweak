@@ -136,7 +136,7 @@ namespace xsoverlay_tweak.Patches.Toolbar
                 }
             };
 
-            CustomAPI.OnCommandReceived += (command, jsonData) =>
+            CustomAPI.OnCommandReceived += (instance, message, command, jsonData) =>
             {
                 if (string.Equals(command, "tweak_windowtoolbarshortcut", StringComparison.OrdinalIgnoreCase))
                 {

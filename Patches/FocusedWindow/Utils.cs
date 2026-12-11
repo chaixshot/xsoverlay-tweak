@@ -1,9 +1,11 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using XSOverlay.Keyboard.Input;
 
@@ -50,6 +52,30 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
         [DllImport("user32.dll")]
         internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr voidProcessId);
+
+        [DllImport("user32.dll")]
+        internal static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowTextLength(IntPtr hWnd);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+        private static extern nint GetWindowLongPtr(IntPtr hWnd, int nIndex);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint dwFlags, StringBuilder lpExeName, ref uint lpdwSize);
 
         [DllImport("user32.dll")]
         internal static extern IntPtr GetDesktopWindow();
@@ -107,6 +133,9 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         #region Constants and Delegates
 
         internal delegate void WinEventDelegate(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime);
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        internal sealed record WindowProcessItem(string ProcessName, string Title);
 
         internal const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
         internal const uint WINEVENT_OUTOFCONTEXT = 0x0000;
@@ -125,6 +154,9 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         internal const int SC_TASKLIST = 0xF130;
 
         internal const int DWMWA_CLOAKED = 14;
+        private const int GWL_EXSTYLE = -20;
+        private const long WS_EX_TOOLWINDOW = 0x00000080L;
+        private const long WS_EX_APPWINDOW = 0x00040000L;
 
         #endregion
 
@@ -338,7 +370,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             }
         }
 
-        public static void ShellTaskView()
+        internal static void ShellTaskView()
         {
             using Process proc = Process.Start(new ProcessStartInfo
             {
@@ -347,7 +379,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             });
         }
 
-        public static void ShellStartMenu()
+        internal static void ShellStartMenu()
         {
             IntPtr progmanHandle = FindWindow("Progman", null);
             if (progmanHandle != IntPtr.Zero)
@@ -356,7 +388,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
             }
         }
 
-        public static bool IsStartMenuOpen()
+        internal static bool IsStartMenuOpen()
         {
             IntPtr startHwnd = FindWindow("Windows.UI.Core.CoreWindow", "Start");
 
@@ -373,7 +405,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
         /// <summary>
         /// Detects if the Windows Task View (Win + Tab) is currently open on screen.
         /// </summary>
-        public static bool IsTaskViewOpen()
+        internal static bool IsTaskViewOpen()
         {
             // Windows 10 Task View
             IntPtr taskViewHwnd = FindWindow("Windows.UI.Core.CoreWindow", "Task View");
@@ -390,6 +422,99 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                 return false;
 
             return isCloaked == 0;
+        }
+
+        internal static string NormalizeProcessName(string processName)
+        {
+            if (string.IsNullOrWhiteSpace(processName))
+                return string.Empty;
+
+            string trimmed = processName.Trim();
+            return trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? trimmed[..^4]
+                : trimmed;
+        }
+
+        internal static string GetWindowProcessName(IntPtr hWnd)
+        {
+            if (hWnd == IntPtr.Zero)
+                return string.Empty;
+
+            GetWindowThreadProcessId(hWnd, out uint pid);
+            if (pid == 0)
+                return string.Empty;
+
+            IntPtr hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (hProcess != IntPtr.Zero)
+            {
+                try
+                {
+                    uint size = 1024;
+                    StringBuilder sb = new((int)size);
+                    if (QueryFullProcessImageName(hProcess, 0, sb, ref size))
+                        return NormalizeProcessName(Path.GetFileNameWithoutExtension(sb.ToString()));
+                }
+                finally
+                {
+                    CloseHandle(hProcess);
+                }
+            }
+
+            try
+            {
+                using Process proc = Process.GetProcessById((int)pid);
+                return NormalizeProcessName(proc.ProcessName);
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        internal static List<WindowProcessItem> GetWindowProcesses()
+        {
+            Dictionary<string, WindowProcessItem> byProcess = new(StringComparer.OrdinalIgnoreCase);
+            IntPtr shellWnd = GetShellWindow();
+            IntPtr desktopWnd = GetDesktopWindow();
+            uint currentPid = (uint)Environment.ProcessId;
+
+            EnumWindows((hWnd, _) =>
+            {
+                if (hWnd == IntPtr.Zero || hWnd == shellWnd || hWnd == desktopWnd || !IsWindowVisible(hWnd))
+                    return true;
+
+                long exStyle = GetWindowLongPtr(hWnd, GWL_EXSTYLE);
+                if ((exStyle & WS_EX_TOOLWINDOW) != 0 && (exStyle & WS_EX_APPWINDOW) == 0)
+                    return true;
+
+                if (DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+                    return true;
+
+                int titleLen = GetWindowTextLength(hWnd);
+                if (titleLen <= 0)
+                    return true;
+
+                GetWindowThreadProcessId(hWnd, out uint pid);
+                if (pid == 0 || pid == currentPid)
+                    return true;
+
+                string processName = GetWindowProcessName(hWnd);
+                if (string.IsNullOrEmpty(processName) || byProcess.ContainsKey(processName))
+                    return true;
+
+                StringBuilder titleSb = new(titleLen + 1);
+                GetWindowText(hWnd, titleSb, titleSb.Capacity);
+                string title = titleSb.ToString().Trim();
+                if (string.IsNullOrEmpty(title))
+                    return true;
+
+                byProcess[processName] = new WindowProcessItem(processName, title);
+                return true;
+            }, IntPtr.Zero);
+
+            List<WindowProcessItem> result = [.. byProcess.Values];
+            result.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.ProcessName, b.ProcessName));
+            return result;
         }
     }
 }

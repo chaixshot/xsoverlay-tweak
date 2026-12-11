@@ -1,7 +1,8 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Threading.Tasks;
 using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.EventBridge;
 using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 
@@ -30,7 +31,7 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                 {
                     IntPtr hwnd = GetForegroundWindow();
 
-                    if (hwnd != IntPtr.Zero && IsWindowFullscreen(hwnd))
+                    if (hwnd != IntPtr.Zero && IsWindowFullscreen(hwnd) && !IsProcessExcluded(hwnd))
                     {
                         lastWindow = hwnd;
                         DoTask(hwnd);
@@ -38,6 +39,19 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
                 }
                 else if (lastWindow != IntPtr.Zero) // Edit mode toggle off
                     RestoreAfterEditMode();
+            };
+
+            CustomAPI.OnCommandReceived += (instance, message, command, jsonData) =>
+            {
+                if (!IsEnabled())
+                    return;
+
+                if (string.Equals(command, "tweak_requestwindowprocesses", StringComparison.OrdinalIgnoreCase))
+                {
+                    string sender = CustomAPI.SenderProp(message)?.GetValue(message) as string;
+                    if (!string.IsNullOrEmpty(sender))
+                        CustomAPI.ReplyMethod(instance)?.Invoke(instance, [sender, "Tweak_WindowProcesses", GetWindowProcesses(), null, null]);
+                }
             };
         }
 
@@ -97,6 +111,25 @@ namespace xsoverlay_tweak.Patches.FocusedWindow
 
                     break;
             }
+        }
+
+        private static bool IsProcessExcluded(IntPtr hwnd)
+        {
+            var excludes = XConfig.FocusWindowFullscreenExcludes.Value;
+            if (excludes == null || excludes.Count == 0)
+                return false;
+
+            string processName = GetWindowProcessName(hwnd);
+            if (string.IsNullOrEmpty(processName))
+                return false;
+
+            foreach (var item in excludes)
+            {
+                if (item != null && string.Equals(NormalizeProcessName(item.ProcessName), processName, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
         }
 
         private static bool IsEnabled()

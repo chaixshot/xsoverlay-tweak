@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
@@ -62,7 +63,7 @@ namespace xsoverlay_tweak.Patches.Setting
             {
                 string fullKey = SettingPrefix + key;
                 if (__result != null && !__result.ContainsKey(fullKey))
-                    __result[fullKey] = ToJsonValue(entry.BoxedValue);
+                    __result[fullKey] = ToJsonNode(entry.BoxedValue);
             }
         }
 
@@ -177,7 +178,7 @@ namespace xsoverlay_tweak.Patches.Setting
             return $"(async function() {{ {jsContent} }})();";
         }
 
-        private static JsonValue ToJsonValue(object value)
+        private static JsonNode ToJsonNode(object value)
         {
             return value switch
             {
@@ -186,7 +187,8 @@ namespace xsoverlay_tweak.Patches.Setting
                 float f => JsonValue.Create(f),
                 double d => JsonValue.Create(d),
                 string s => JsonValue.Create(s),
-                _ => JsonValue.Create(value?.ToString() ?? string.Empty)
+                null => JsonValue.Create(string.Empty),
+                _ => JsonSerializer.SerializeToNode(value)
             };
         }
     }
