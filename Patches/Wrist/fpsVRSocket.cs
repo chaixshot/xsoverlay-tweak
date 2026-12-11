@@ -61,7 +61,6 @@ namespace xsoverlay_tweak.Patches.Wrist
         private static BrowserOverlay? wristOverlay;
         private static CachedTransform? lastTransform;
         private static bool shouldUpdate = false;
-        private static bool firstVisible = true;
         private static bool isPerformanceMonitor;
         private static bool isMediaPlayer;
         private static bool isEditMode;
@@ -140,20 +139,17 @@ namespace xsoverlay_tweak.Patches.Wrist
             if (!IsEnabled() || wristOverlay == null)
                 return;
 
-            if (!IsWristHeld(__instance) && !shouldUpdate)
-                return;
-
             SurfacePlacement placement = wristOverlay.Placement;
             bool isVisible = placement.Visible && placement.Opacity == 1f && wristOverlay.FrameWidth > 0 && wristOverlay.FrameHeight > 0;
 
             if (!isVisible)
-                return;
-
-            if (firstVisible)
             {
                 shouldUpdate = true;
-                firstVisible = false;
+                return;
             }
+
+            if (!IsWristHeld(__instance) && !shouldUpdate)
+                return;
 
             CVROverlay? overlay = OpenVR.Overlay;
             if (overlay == null || !EnsureFpsVrHandle(overlay))
