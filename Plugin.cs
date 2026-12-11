@@ -31,6 +31,7 @@ namespace xsoverlay_tweak
                 harmony.CreateClassProcessor(typeof(BrowserRefreshMonitor)).Patch();
                 harmony.CreateClassProcessor(typeof(ActiveHandMonitor)).Patch();
                 harmony.CreateClassProcessor(typeof(LocalizationHelper)).Patch();
+                harmony.CreateClassProcessor(typeof(WindowToolbarHelper)).Patch();
 
                 // Cursor
                 harmony.CreateClassProcessor(typeof(Patches.Cursor.CursorMovingInteractionFix)).Patch();
