@@ -30,6 +30,7 @@ const SECTIONS = [
             { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.InactivePointerOpacity', name: 'Inactive Opacity', description: 'Sets the opacity level for the inactive hand\'s Pointer.', default: 50, options: [0, 100, 10], unit: '%' },
             { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.PointerScaleMultiply', name: 'Scale Multiplier', description: 'Multiplier for the Pointer scale relative to the global XSOverlay setting.', default: 100, options: [100, 400, 25], unit: '%' },
             { type: Ui.ComponentType.Dropdown, id: 'XSOverlayTweak.PullTriggerPointerLock', name: 'Pull Trigger Pointer Lock/Smooth', description: 'Locks/Smooths the Pointer while the Trigger is held for easier double clicking.<br><br><b>- Uses the Trigger Value from SteamVR Input and Double Click Delay from XSOverlay settings.</b>', default: 'Smooth for Capture Overlay', options: ['Disable', 'Lock for Capture Overlay', 'Lock for Capture + WebView Overlay', 'Smooth for Capture Overlay', 'Smooth for Capture + WebView Overlay'] },
+                { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.PullTriggerPointerLockHaptic', name: '     Haptic', description: '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Plays a haptic feedback when Pull Trigger Pointer Lock.', default: 30, options: [0, 100, 5], unit: '%', reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.PullTriggerPointerLock', [1, 2, 3, 4]) },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.TwoHandedMode', name: 'Two Handed Mode', description: 'Allow both hands to become active hands at the same time to perform a Click simultaneously for two-hand interaction.', default: false },
         ]
     },
@@ -73,7 +74,6 @@ const SECTIONS = [
             { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.KeyboardPressHaptic', name: 'Keyboard Press', description: 'Plays a haptic feedback when Pointer is pressing a Keyboard key.', default: 30, options: [0, 100, 5], unit: '%' },
             { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.OverlaySwapHaptic', name: 'Overlay Swapping', description: 'Plays a haptic feedback when Pointer is switching Overlay.', default: 30, options: [0, 100, 5], unit: '%' },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.StickyKeyHaptic', name: 'Sticky Key Haptic', description: 'Plays a haptic feedback when a sticky key is pressed.', default: true },
-            { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.PullTriggerPointerLockHaptic', name: 'Pull Trigger Pointer Lock Haptic', description: 'Plays a haptic feedback when Pull Trigger Pointer Lock.', default: 30, options: [0, 100, 5], unit: '%' },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.ToggleEditModeHaptic', name: 'Toggle Layout Mode', description: 'Plays a haptic feedback when toggle Layout Mode.', default: true },
         ]
     },
@@ -197,10 +197,28 @@ const headerText = Ui.CreateElement(header, 'div', ['page-header-text']);
 headerText.innerHTML = CONFIG.pageName;
 
 // --- Setting Builder Helper ---
-const addSetting = (sectionObj, type, id, name, desc, defaultValue, opts, opts1) => {
-    const setting = new Ui.Setting(type, name, desc, defaultValue, opts, opts1);
+const reliantSettings = [];
+const syncReliant = (targetBg = null) => {
+    reliantSettings.forEach(({ name, expected, nodes, bg }) => {
+        if (targetBg && bg !== targetBg) return;
+        const el = document.getElementById(name);
+        const val = el?._xsoDropdown ? el._xsoDropdown.getIndex() : el?.type === 'checkbox' ? el.checked : el?.value;
+        const show = val !== undefined && (Array.isArray(expected) ? expected.some(v => val == v) : val == expected);
+        const collapsed = bg.classList.contains('section-collapsed');
+        nodes.forEach(n => {
+            n.classList.toggle('disabled', !show);
+            n.querySelectorAll('input, button, select, textarea').forEach(c => { c.disabled = !show; });
+            if (collapsed || !show) n.style.setProperty('display', 'none', 'important');
+            else n.style.removeProperty('display');
+        });
+    });
+};
+
+const addSetting = (sectionObj, type, id, name, desc, defaultValue, opts, opts1, reliesOnSetting) => {
+    const setting = new Ui.Setting(type, name, desc, defaultValue, opts, opts1, reliesOnSetting);
     setting.internalName = id;
     setting.sectionID = sectionObj.Name;
+    const startIdx = sectionObj.Background.children.length;
 
     const componentCreators = {
         [Ui.ComponentType.Toggle]: () => Ui.Toggle(setting, defaultValue, opts, sectionObj.Background),
@@ -232,6 +250,15 @@ const addSetting = (sectionObj, type, id, name, desc, defaultValue, opts, opts1)
     }
 
     Ui.Divider(sectionObj.Background, 'divider', id);
+
+    if (reliesOnSetting?.name != null) {
+        const nodes = Array.from(sectionObj.Background.children).slice(startIdx);
+        nodes.forEach(n => {
+            n.removeAttribute('reliesOnSetting');
+            n.querySelectorAll('[reliesOnSetting]').forEach(el => el.removeAttribute('reliesOnSetting'));
+        });
+        reliantSettings.push({ name: reliesOnSetting.name, expected: reliesOnSetting.value, nodes, bg: sectionObj.Background });
+    }
 };
 
 // --- Build Sections ---
@@ -262,7 +289,7 @@ SECTIONS.forEach((s) => {
     bg.appendChild(secHeader);
 
     s.settings.forEach(set => {
-        addSetting(section, set.type, set.id, set.name, set.description, set.default, set.options, set.unit);
+        addSetting(section, set.type, set.id, set.name, set.description, set.default, set.options, set.unit, set.reliesOnSetting);
     });
 
     if (isCollapsible) {
@@ -291,6 +318,8 @@ SECTIONS.forEach((s) => {
                     }
                 }
             });
+
+            if (!isCollapsed) syncReliant(bg);
         };
 
         secHeader.addEventListener('click', () => {
@@ -310,6 +339,37 @@ SECTIONS.forEach((s) => {
         setTimeout(initCollapse, 200);
     }
 });
+
+// --- Reliant Settings Sync ---
+new Set(reliantSettings.map(r => r.name)).forEach(name => {
+    const el = document.getElementById(name);
+    if (!el) return;
+    if (el._xsoDropdown) {
+        new MutationObserver(() => queueMicrotask(() => syncReliant()))
+            .observe(el, { subtree: true, attributes: true, attributeFilter: ['aria-selected'] });
+    } else {
+        el.addEventListener('change', () => syncReliant());
+        el.addEventListener('input', () => syncReliant());
+    }
+});
+
+const hookSocketReliant = (sock) => {
+    if (!sock || sock.__xsoReliant) return;
+    sock.__xsoReliant = true;
+    sock.addEventListener('message', e => {
+        try { if (Api.Parse(e)?.Command === 'UpdateSettings') queueMicrotask(() => syncReliant()); } catch (_) {}
+    });
+};
+
+if (Api?.Client) {
+    hookSocketReliant(Api.Client.Socket);
+    try {
+        let s = Api.Client.Socket;
+        Object.defineProperty(Api.Client, 'Socket', { get: () => s, set: v => { s = v; hookSocketReliant(v); }, configurable: true, enumerable: true });
+    } catch (_) {}
+}
+
+syncReliant();
 
 // --- Navigation Management ---
 const pageKey = 'XSOverlayTweak';
