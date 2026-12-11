@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using xsoverlay_tweak.Utils;
 
@@ -47,6 +48,9 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<int> FocusWindowElevated;
         public static ConfigEntry<int> FocusWindowHang;
         public static ConfigEntry<int> FocusWindowFullscreen;
+
+        public sealed record FullscreenExcludeItem(string ProcessName);
+        public static ConfigEntry<List<FullscreenExcludeItem>> FocusWindowFullscreenExcludes;
 
         // Haptic
         public static ConfigEntry<int> DoubleClickHaptic;
@@ -146,6 +150,7 @@ namespace xsoverlay_tweak.Config
             FocusWindowElevated = cfg.Bind("FocusedWindow", "FocusWindowElevated", 1, "Do action when the focused window is running as Administrator and XSOverlay is running as User to prevent interaction deadlock.");
             FocusWindowHang = cfg.Bind("FocusedWindow", "FocusWindowHang", 1, "Do action when the focused window is hung or not responding to prevent interaction deadlock.");
             FocusWindowFullscreen = cfg.Bind("FocusedWindow", "FocusWindowFullscreen", 1, "Do action if the current focused or game window is in fullscreen mode when toggling on Layout Mode.");
+            FocusWindowFullscreenExcludes = cfg.Bind("FocusedWindow", "FocusWindowFullscreenExcludes", new List<FullscreenExcludeItem>(), "Windows excluded from Focus Window Fullscreen handling.");
 
             // Haptic
             DoubleClickHaptic = cfg.Bind("Haptic", "DoubleClickHaptic", 70, "Plays a haptic feedback when Double Click.");

@@ -93,7 +93,7 @@ namespace xsoverlay_tweak.Patches.Wrist
                 ResetCachedTransform();
             };
 
-            CustomAPI.OnCommandReceived += (command, jsonData) =>
+            CustomAPI.OnCommandReceived += (instance, message, command, jsonData) =>
             {
                 if (!IsEnabled())
                     return;
