@@ -22,6 +22,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             public bool HasReleasedAfterBreak = true;
             public Vector3 InitialLockDirection = Vector3.Zero;
             public bool WasPulled = false;
+            public bool WasNativeClicked = false;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -45,7 +46,7 @@ namespace xsoverlay_tweak.Patches.Pointer
         [HarmonyPrefix]
         public static void HandleSmoothMode(ControllerPointer __instance, IXrRuntime runtime, ref float strength)
         {
-            if (!IsEnabled() || !IsSmoothMode())
+            if (!IsSmoothMode())
                 return;
 
             bool isPulled = IsTriggerPulled(__instance, runtime);
@@ -76,7 +77,7 @@ namespace xsoverlay_tweak.Patches.Pointer
         [HarmonyPostfix]
         public static void HandleDesktopLockMode(ControllerPointer __instance, IXrRuntime runtime)
         {
-            if (!IsEnabled() || !IsLockMode())
+            if (!IsLockMode())
                 return;
 
             IOverlayContent target = __instance.VisualTarget ?? __instance.InteractionTarget;
@@ -90,41 +91,54 @@ namespace xsoverlay_tweak.Patches.Pointer
 
             LockState state = InstanceState.GetOrCreateValue(__instance);
 
-            if (!isPulled)
+            if (!isPulled) // Release pull
             {
                 state.HasReleasedAfterBreak = true;
                 if (state.IsLocked)
                 {
-                    state.IsLocked = false;
-                    XSOverlayHelper.UnfreezePointer(__instance);
+                    if (!state.WasNativeClicked)
+                    {
+                        float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
+                        HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
 
-                    float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
-                    HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
+                        XSOverlayHelper.UnfreezePointer(__instance);
+                    }
+
+                    state.IsLocked = false;
+                    state.WasNativeClicked = false;
                 }
             }
-            else if (state.IsLocked)
+            else if (state.IsLocked) // In pull locked
             {
+                state.WasNativeClicked = isNativeClicked;
+
                 if (IsAngleExceeded(__instance, runtime, state) || isNativeClicked)
                 {
-                    state.IsLocked = false;
-                    state.HasReleasedAfterBreak = false;
-                    XSOverlayHelper.UnfreezePointer(__instance);
+                    if (!state.WasNativeClicked)
+                    {
+                        float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
+                        HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
 
-                    float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
-                    HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
+                        XSOverlayHelper.UnfreezePointer(__instance);
+                    }
+
+                    state.IsLocked = false;
+                    state.WasNativeClicked = false;
+                    state.HasReleasedAfterBreak = false;
                 }
             }
-            else if (isPulled && state.HasReleasedAfterBreak && !isNativeClicked && !state.IsLocked)
+            else if (isPulled && state.HasReleasedAfterBreak && !isNativeClicked && !state.IsLocked) // Start pull
             {
-                state.IsLocked = true;
+                float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
+                HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
+
                 TrackedPose aimPose = runtime.GetAimPose(__instance.Hand);
                 if (aimPose.Valid)
                     state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
 
                 XSOverlayHelper.FreezePointer(__instance);
 
-                float hapticStrength = Math.Clamp((XConfig.PullTriggerPointerLockHaptic.Value) / 100f, 0f, 1f);
-                HapticFeedback.Pulse(runtime, __instance.Hand, 2000, hapticStrength);
+                state.IsLocked = true;
             }
         }
 
