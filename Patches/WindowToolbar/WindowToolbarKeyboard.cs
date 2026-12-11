@@ -93,6 +93,8 @@ namespace xsoverlay_tweak.Patches.Toolbar
                 return;
 
             bool enable = IsEnabled();
+            WindowToolbarHelper.SetButtonCount("Keyboard", enable ? 1 : 0);
+
             string script = enable ? ScriptInject : ScriptRemove;
             JsExecutor.Execute(session, script, delayMs: 0, logTag: "WindowToolbarKeyboard");
         }
