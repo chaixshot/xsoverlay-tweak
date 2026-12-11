@@ -34,9 +34,9 @@ namespace xsoverlay_tweak.Patches.Cursor
                 return;
 
             long now = Environment.TickCount64;
-            if (now - lastTriggerTime >= 50) // ~20 FPS (50ms)
+            if (now - lastTriggerTime >= 100) // ~10 FPS
             {
-                if (Math.Abs(point.X - lastX) > 20 || Math.Abs(point.Y - lastY) > 20)
+                if (Math.Abs(point.X - lastX) > 10 || Math.Abs(point.Y - lastY) > 10)
                 {
                     lastTriggerTime = now;
                     mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
