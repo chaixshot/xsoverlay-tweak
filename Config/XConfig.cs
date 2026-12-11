@@ -68,6 +68,7 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<bool> WindowsAccentColor;
 
         // Window Toolbar
+        public static ConfigEntry<bool> WindowToolbarCurve;
         public static ConfigEntry<bool> WindowToolbarGesture;
         public static ConfigEntry<bool> WindowToolbarKeyboard;
         public static ConfigEntry<bool> WindowToolbarShortcutCopy;
@@ -166,6 +167,7 @@ namespace xsoverlay_tweak.Config
             WindowsAccentColor = cfg.Bind("QualityOfLife", "WindowsAccentColor", true, "Using Windows accent color as XSOverlay accent color.");
 
             // Window Toolbar
+            WindowToolbarCurve = cfg.Bind("WindowToolbar", "WindowToolbarCurve", true, "Make Window Toolbar Overlay curve along with the target attached overlay.");
             WindowToolbarGesture = cfg.Bind("WindowToolbar", "WindowToolbarGesture", true, "When hovering over the Window Toolbar, right-click to switch to the previous Window or use thumbstick scrolling the Window list.");
             WindowToolbarKeyboard = cfg.Bind("WindowToolbar", "WindowToolbarKeyboard", true, "Add a keyboard  summon button to the Capture Overlay Toolbar.");
             WindowToolbarShortcutCopy = cfg.Bind("WindowToolbar", "WindowToolbarShortcutCopy", true, "Add a Copy (Ctrl+C) button to the Window Toolbar.");
