@@ -71,6 +71,9 @@ namespace xsoverlay_tweak.Patches.Cursor
                     Interlocked.Increment(ref state.FreezeSessionId);
                     SnapAndMovePointer(instance, state);
                     DisplayCheckmark(state);
+
+                    await WaitForTriggerRelease(instance);
+                    XSOverlayHelper.UnfreezePointer(instance);
                 }
                 else if (isDoubleClickXSO)
                 {
@@ -130,21 +133,19 @@ namespace xsoverlay_tweak.Patches.Cursor
 
             DoubleClickState state = InstanceState.GetOrCreateValue(instance);
 
-            { // Play loading for waiting Windows' double click time to end
-                int totalDelay = Clicker.WinDoubleClickTime;
-                int stepMs = 16;
-                int elapsed = 0;
-
+            // Play loading for waiting Windows' double click time to end
+            {
                 state.IsLoading = true;
                 state.LoadProgress = 0f;
 
                 IXrRuntime runtime = XSOverlayHelper.Runtime;
-                if (runtime != null)
-                {
-                    TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
-                    if (aimPose.Valid)
-                        state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
-                }
+                TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
+                if (aimPose.Valid)
+                    state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
+
+                int stepMs = 16;
+                int elapsed = 0;
+                int totalDelay = Clicker.WinDoubleClickTime;
 
                 while (elapsed < totalDelay)
                 {
@@ -152,8 +153,10 @@ namespace xsoverlay_tweak.Patches.Cursor
                     elapsed += stepMs;
                     state.LoadProgress = Math.Clamp((float)elapsed / totalDelay, 0f, 1f);
 
-                    if (runtime != null && state.InitialLockDirection != Vector3.Zero && IsAngleExceeded(instance, runtime, state.InitialLockDirection))
+                    if (state.InitialLockDirection != Vector3.Zero && IsAngleExceeded(instance, runtime, state.InitialLockDirection, 3f))
                     {
+                        XSOverlayHelper.UnfreezePointer(instance);
+
                         state.IsLoading = false;
                         return;
                     }
@@ -214,6 +217,7 @@ namespace xsoverlay_tweak.Patches.Cursor
                 }
 
             DisplayCheckmark(state);
+            XSOverlayHelper.UnfreezePointer(instance);
         }
 
         private static async void DisplayCheckmark(DoubleClickState state)
@@ -236,19 +240,15 @@ namespace xsoverlay_tweak.Patches.Cursor
             XSOverlayHelper.FreezePointer(instance);
 
             IXrRuntime runtime = XSOverlayHelper.Runtime;
-            if (runtime != null)
-            {
-                TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
-                if (aimPose.Valid)
-                    state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
-            }
+            TrackedPose aimPose = runtime.GetAimPose(instance.Hand);
+            if (aimPose.Valid)
+                state.InitialLockDirection = OverlayIntersection.AimDirection(aimPose.Transform);
 
             int elapsed = 0;
             int stepMs = 16;
             int totalDelay = Clicker.WinDoubleClickTime;
 
-            // Poll periodically until double-click window expires, pointer moves too far, or session is canceled
-            while (elapsed < totalDelay)
+            while (elapsed < totalDelay) // Poll periodically until double-click window expires, pointer moves too far, or session is canceled
             {
                 await Task.Delay(stepMs);
                 elapsed += stepMs;
@@ -256,7 +256,7 @@ namespace xsoverlay_tweak.Patches.Cursor
                 if (state.FreezeSessionId != currentSession)
                     break;
 
-                if (runtime != null && state.InitialLockDirection != Vector3.Zero && IsAngleExceeded(instance, runtime, state.InitialLockDirection))
+                if (state.InitialLockDirection != Vector3.Zero && IsAngleExceeded(instance, runtime, state.InitialLockDirection, 1f))
                     break;
             }
 
@@ -273,7 +273,7 @@ namespace xsoverlay_tweak.Patches.Cursor
                 desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, snappedPoint.Item1, snappedPoint.Item2, XSOverlay.Platform.MouseButton.Left);
         }
 
-        private static bool IsAngleExceeded(ControllerPointer instance, IXrRuntime runtime, Vector3 initialLockDirection)
+        private static bool IsAngleExceeded(ControllerPointer instance, IXrRuntime runtime, Vector3 initialLockDirection, float angleThreshold)
         {
             if (instance == null || runtime == null)
                 return false;
@@ -285,7 +285,34 @@ namespace xsoverlay_tweak.Patches.Cursor
             Vector3 currentDir = OverlayIntersection.AimDirection(aimPose.Transform);
             float angleDelta = MathF.Acos(Math.Clamp(Vector3.Dot(currentDir, initialLockDirection), -1f, 1f)) * (180f / MathF.PI);
 
-            return angleDelta > 1.0f;
+            return angleDelta > angleThreshold;
+        }
+
+        private static async Task WaitForTriggerRelease(ControllerPointer instance)
+        {
+            if (instance == null)
+                return;
+
+            int elapsed = 0;
+            int stepMs = 10;
+            int maxWaitMs = (int)(XSOverlayHelper.Settings.DoubleClickDelay * 1000);
+
+            while (IsTriggerHeld(instance) && elapsed < maxWaitMs)
+            {
+                await Task.Delay(stepMs);
+                elapsed += stepMs;
+            }
+        }
+
+        private static bool IsTriggerHeld(ControllerPointer instance)
+        {
+            if (instance == null)
+                return false;
+
+            if (TriggerField?.GetValue(instance) is true || HeldField?.GetValue(instance) is true)
+                return true;
+
+            return XSOverlayHelper.GetTriggerValue(instance) > 0.05f;
         }
 
         private static DesktopCursorImage CreateLoadingCursor(float progress)
