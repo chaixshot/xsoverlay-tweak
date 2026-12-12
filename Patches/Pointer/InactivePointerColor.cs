@@ -58,7 +58,7 @@ namespace xsoverlay_tweak.Patches.Pointer
 
         private static bool IsEnabled()
         {
-            return XConfig.InactivePointerColor.Value;
+            return XConfig.InactivePointerColor.Value && !XConfig.TwoHandedMode.Value;
         }
     }
 }

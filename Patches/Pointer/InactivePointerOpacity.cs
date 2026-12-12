@@ -26,7 +26,7 @@ namespace xsoverlay_tweak.Patches.Pointer
         [HarmonyPrefix]
         public static void TrackPointerRoles(object __instance, ControllerPointer pointer)
         {
-            if (pointer == null) 
+            if (pointer == null)
                 return;
 
             if (CursorsField?.GetValue(__instance) is IDictionary cursorsDict && cursorsDict.Contains(pointer.Hand))
@@ -63,7 +63,7 @@ namespace xsoverlay_tweak.Patches.Pointer
                 pointerArtworkPointers.TryGetValue(__instance, out pointer);
             }
 
-            bool isActiveHand = pointer != null ? ActiveHandMonitor.IsActiveHand(pointer) : true;
+            bool isActiveHand = pointer == null || ActiveHandMonitor.IsActiveHand(pointer);
             bool isKeyboard = (target is BrowserOverlay browser && browser.IsKeyboard);
 
             if (!isActiveHand && !isKeyboard)
@@ -93,7 +93,7 @@ namespace xsoverlay_tweak.Patches.Pointer
                 pointerLaserPointers.TryGetValue(__instance, out pointer);
             }
 
-            bool isActiveHand = pointer != null ? ActiveHandMonitor.IsActiveHand(pointer) : true;
+            bool isActiveHand = pointer == null || ActiveHandMonitor.IsActiveHand(pointer);
             if (!isActiveHand)
             {
                 if (BeamField.GetValue(__instance) is SpriteOverlay beam)
@@ -111,7 +111,7 @@ namespace xsoverlay_tweak.Patches.Pointer
 
         private static bool IsEnabled()
         {
-            return XConfig.InactivePointerOpacity.Value < 100;
+            return XConfig.InactivePointerOpacity.Value < 100 && !XConfig.TwoHandedMode.Value;
         }
     }
 }
