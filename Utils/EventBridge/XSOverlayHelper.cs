@@ -133,5 +133,18 @@ namespace xsoverlay_tweak.Utils.EventBridge
             FrozenUntilField?.SetValue(instance, double.NegativeInfinity);
         }
 
+        public static float GetTriggerValue(ControllerPointer pointer, bool unified = false)
+        {
+            if (pointer == null)
+                return 0f;
+
+            if (Runtime == null)
+                return 0f;
+
+            string actionName = (pointer.Hand == TrackedRole.LeftHand) ? "/actions/xsoverlay/in/TriggerDepthLeft" : "/actions/xsoverlay/in/TriggerDepthRight";
+            ActionValue triggerAction = Runtime.GetAction(actionName, unified ? null : new TrackedRole?(pointer.Hand));
+            return triggerAction.Active ? triggerAction.Value.X : 0f;
+        }
+
     }
 }

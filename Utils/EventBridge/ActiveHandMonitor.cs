@@ -3,6 +3,7 @@ using System;
 using System.Reflection;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
+using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Utils.EventBridge
 {
@@ -18,7 +19,7 @@ namespace xsoverlay_tweak.Utils.EventBridge
 
         [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "Update")]
         [HarmonyPrefix]
-        public static void MonitorActiveHand(ControllerPointer __instance, IXrRuntime runtime, bool unified)
+        public static void MonitorActiveHand(ControllerPointer __instance, bool unified)
         {
             if (__instance == null)
                 return;
@@ -31,16 +32,10 @@ namespace xsoverlay_tweak.Utils.EventBridge
                 newPointer = owner.Primary;
                 newRole = owner.Primary.Hand;
             }
-            else
+            else if (XSOverlayHelper.GetTriggerValue(__instance, unified) > XConfig.PullTriggerClickThreshold.Value)
             {
-                string actionName = (__instance.Hand == TrackedRole.LeftHand) ? "/actions/xsoverlay/in/TriggerDepthLeft" : "/actions/xsoverlay/in/TriggerDepthRight";
-                ActionValue triggerAction = runtime.GetAction(actionName, unified ? null : new TrackedRole?(__instance.Hand));
-
-                if (triggerAction.Active && triggerAction.Value.X > 0.3f)
-                {
-                    newPointer = __instance;
-                    newRole = __instance.Hand;
-                }
+                newPointer = __instance;
+                newRole = __instance.Hand;
             }
 
             SetActiveHand(newRole, newPointer);

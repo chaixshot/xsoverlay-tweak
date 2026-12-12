@@ -49,7 +49,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             if (!IsSmoothMode())
                 return;
 
-            bool isPulled = IsTriggerPulled(__instance, runtime);
+            bool isPulled = XSOverlayHelper.GetTriggerValue(__instance) >= 0.05f;
             LockState state = InstanceState.GetOrCreateValue(__instance);
 
             if (isPulled)
@@ -86,7 +86,7 @@ namespace xsoverlay_tweak.Patches.Pointer
             if (!isDesktop)
                 return;
 
-            bool isPulled = IsTriggerPulled(__instance, runtime);
+            bool isPulled = XSOverlayHelper.GetTriggerValue(__instance) >= 0.05f;
             bool isNativeClicked = (HeldField?.GetValue(__instance) as bool?) ?? false;
 
             LockState state = InstanceState.GetOrCreateValue(__instance);
@@ -140,18 +140,6 @@ namespace xsoverlay_tweak.Patches.Pointer
 
                 state.IsLocked = true;
             }
-        }
-
-        private static bool IsTriggerPulled(ControllerPointer instance, IXrRuntime runtime)
-        {
-            if (instance == null || runtime == null)
-                return false;
-
-            string actionName = (instance.Hand == TrackedRole.LeftHand) ? "/actions/xsoverlay/in/TriggerDepthLeft" : "/actions/xsoverlay/in/TriggerDepthRight";
-            ActionValue triggerAction = runtime.GetAction(actionName, new TrackedRole?(instance.Hand));
-            float triggerValue = triggerAction.Active ? triggerAction.Value.X : 0f;
-
-            return triggerValue >= 0.1f;
         }
 
         private static bool IsAngleExceeded(ControllerPointer instance, IXrRuntime runtime, LockState state)
