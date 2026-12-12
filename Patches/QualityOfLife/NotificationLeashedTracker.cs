@@ -96,6 +96,7 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
             Vector3 headUp = SafeNormalize(new Vector3(headMatrix.M21, headMatrix.M22, headMatrix.M23), Vector3.UnitY);
             Vector3 headForward = SafeNormalize(new Vector3(-headMatrix.M31, -headMatrix.M32, -headMatrix.M33), -Vector3.UnitZ);
 
+            bool isNewNotification = !hasAnchor;
             if (!hasAnchor)
             {
                 CaptureAnchor(headPos, headRot, headRight, headUp, headForward);
@@ -103,13 +104,20 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
             }
 
             Vector3 offset = cachedOffset;
-            Vector3 currentPos = placement.Transform.Translation;
-
-            float t = Math.Clamp(Math.Max(0.01f, cachedDampening) * DefaultFrameDelta, 0f, 1f);
             Vector3 targetPos = anchorPos + (anchorRight * offset.X) + (anchorUp * offset.Y) + (anchorForward * offset.Z);
 
-            if (isMoving)
+            Vector3 currentPos;
+            Quaternion rot;
+
+            if (isNewNotification)
             {
+                currentPos = targetPos;
+                rot = ComputeLookRotation(currentPos, headPos, ExtractRotation(placement.Transform));
+            }
+            else if (isMoving)
+            {
+                currentPos = placement.Transform.Translation;
+                float t = Math.Clamp(Math.Max(0.01f, cachedDampening) * DefaultFrameDelta, 0f, 1f);
                 float distance = StepPosition(ref currentPos, targetPos, headPos.Y + offset.Y, t);
 
                 if (distance <= StopDistance)
@@ -117,18 +125,23 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
 
                 if (XConfig.NotificationLeashedTracker.Value == 1 && !forceUpdate && distance <= UnlockHeightDistance)
                     lockHeight = false;
-            }
-            else
-                StepPosition(ref currentPos, targetPos, headPos.Y + offset.Y, t);
 
-            Quaternion rot = ComputeLookRotation(currentPos, headPos, ExtractRotation(placement.Transform));
+                rot = ComputeLookRotation(currentPos, headPos, ExtractRotation(placement.Transform));
+            }
+            else // When in place within threshold, freeze transform statically
+            {
+                currentPos = placement.Transform.Translation;
+                rot = ExtractRotation(placement.Transform);
+            }
+
             Matrix4x4 updated = Matrix4x4.CreateFromQuaternion(rot);
             updated.Translation = currentPos;
 
             notificationOverlay.Place(placement with
             {
                 Transform = updated,
-                Width = cachedScale
+                Width = cachedScale,
+                Visible = true
             });
 
             if (ShouldMove(headPos, headRot, offset))
@@ -173,6 +186,7 @@ namespace xsoverlay_tweak.Patches.QualityOfLife
             bool displayed = NotificationDisplayedProp?.GetValue(workspace) is bool b && b;
             if (displayed && !wasDisplayed)
             {
+                hasAnchor = false;
                 forceUpdate = true;
                 lockHeight = true;
                 isMoving = false;
