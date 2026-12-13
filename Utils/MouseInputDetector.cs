@@ -13,56 +13,77 @@ namespace xsoverlay_tweak.Utils
         private const int RID_INPUT = 0x10000003;
         private const uint RIDEV_INPUTSINK = 0x00000100;
         private const uint RIDEV_REMOVE = 0x00000001;
+        private const uint PM_REMOVE = 0x00000001;
         private const int MOVEMENT_THRESHOLD = 2;
 
         private static readonly IntPtr HWND_MESSAGE = new(-3);
 
-        private readonly uint _headerSize = (uint)Marshal.SizeOf<RAWINPUTHEADER>();
-        private readonly WndProcDelegate _wndProc;
-        private readonly Thread _messageThread;
-        private readonly ManualResetEventSlim _ready = new(false);
+        private readonly uint headerSize = (uint)Marshal.SizeOf<RAWINPUTHEADER>();
+        private readonly WndProcDelegate wndProc;
+        private readonly Thread messageThread;
+        private readonly ManualResetEventSlim ready = new(false);
 
-        private byte[] _inputBuffer = new byte[128];
-        private IntPtr _hwnd;
-        private uint _threadId;
-        private string _className;
-        private IntPtr _hInstance;
-        private Exception _initException;
-        private bool _disposed;
+        private byte[] inputBuffer = new byte[128];
+        private IntPtr hwnd;
+        private uint threadId;
+        private string className;
+        private IntPtr hInstance;
+        private Exception initException;
+        private bool disposed;
+        private bool enabled = true;
 
-        public IntPtr Handle => _hwnd;
+        public IntPtr Handle => hwnd;
+
+        public bool Enabled
+        {
+            get => enabled;
+            set
+            {
+                if (disposed || enabled == value)
+                    return;
+                enabled = value;
+
+                if (hwnd != IntPtr.Zero)
+                {
+                    if (value)
+                        RegisterDevice(hwnd);
+                    else
+                        UnregisterDevice();
+                }
+            }
+        }
 
         public MouseInputDetector()
         {
-            _wndProc = WndProc;
-            _messageThread = new Thread(MessageLoop)
+            wndProc = WndProc;
+            messageThread = new Thread(MessageLoop)
             {
                 Name = nameof(MouseInputDetector),
                 IsBackground = true
             };
-            _messageThread.Start();
-            _ready.Wait();
+            messageThread.Start();
+            ready.Wait();
 
-            if (_initException != null)
-                throw new InvalidOperationException("Failed to initialize MouseInputDetector.", _initException);
+            if (initException != null)
+                throw new InvalidOperationException("Failed to initialize MouseInputDetector.", initException);
         }
 
         private void MessageLoop()
         {
             try
             {
-                _threadId = GetCurrentThreadId();
-                _className = $"XSO_MouseInputDetector_{Guid.NewGuid():N}";
-                _hInstance = GetModuleHandle(null);
-                IntPtr pClassName = Marshal.StringToHGlobalUni(_className);
+                threadId = GetCurrentThreadId();
+                className = $"XSO_MouseInputDetector_{Guid.NewGuid():N}";
+                hInstance = GetModuleHandle(null);
+                IntPtr pClassName = Marshal.StringToHGlobalUni(className);
 
                 try
                 {
                     WNDCLASSEX wc = new()
                     {
                         cbSize = (uint)Marshal.SizeOf<WNDCLASSEX>(),
-                        lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_wndProc),
-                        hInstance = _hInstance,
+                        lpfnWndProc = Marshal.GetFunctionPointerForDelegate(wndProc),
+                        hInstance = hInstance,
                         lpszClassName = pClassName
                     };
 
@@ -74,32 +95,55 @@ namespace xsoverlay_tweak.Utils
                     Marshal.FreeHGlobal(pClassName);
                 }
 
-                _hwnd = CreateWindowEx(
+                hwnd = CreateWindowEx(
                     0,
-                    _className,
+                    className,
                     string.Empty,
                     0,
                     0, 0, 0, 0,
                     HWND_MESSAGE,
                     IntPtr.Zero,
-                    _hInstance,
+                    hInstance,
                     IntPtr.Zero);
 
-                if (_hwnd == IntPtr.Zero)
+                if (hwnd == IntPtr.Zero)
                 {
                     int err = Marshal.GetLastWin32Error();
-                    UnregisterClass(_className, _hInstance);
-                    _className = null;
+                    UnregisterClass(className, hInstance);
+                    className = null;
                     throw new InvalidOperationException($"CreateWindowEx failed. Win32Error={err}");
                 }
 
-                RegisterDevice(_hwnd);
-                _ready.Set();
+                if (enabled)
+                    RegisterDevice(hwnd);
+
+                ready.Set();
 
                 while (GetMessage(out MSG msg, IntPtr.Zero, 0, 0) > 0)
                 {
                     if (msg.message == WM_INPUT)
-                        HandleRawInput(msg.lParam);
+                    {
+                        if (!enabled)
+                        {
+                            DefWindowProc(hwnd, WM_INPUT, msg.wParam, msg.lParam);
+                            continue;
+                        }
+
+                        int totalX = 0;
+                        int totalY = 0;
+
+                        ProcessRawInput(msg.lParam, ref totalX, ref totalY);
+                        DefWindowProc(hwnd, WM_INPUT, msg.wParam, msg.lParam);
+
+                        while (PeekMessage(out MSG nextMsg, hwnd, WM_INPUT, WM_INPUT, PM_REMOVE))
+                        {
+                            ProcessRawInput(nextMsg.lParam, ref totalX, ref totalY);
+                            DefWindowProc(hwnd, WM_INPUT, nextMsg.wParam, nextMsg.lParam);
+                        }
+
+                        if (Math.Abs(totalX) >= MOVEMENT_THRESHOLD || Math.Abs(totalY) >= MOVEMENT_THRESHOLD)
+                            PhysicalMouseMoved?.Invoke(totalX, totalY);
+                    }
                     else
                     {
                         TranslateMessage(ref msg);
@@ -109,21 +153,21 @@ namespace xsoverlay_tweak.Utils
             }
             catch (Exception ex)
             {
-                _initException = ex;
-                _ready.Set();
+                initException = ex;
+                ready.Set();
             }
             finally
             {
-                if (_hwnd != IntPtr.Zero)
+                if (hwnd != IntPtr.Zero)
                 {
-                    DestroyWindow(_hwnd);
-                    _hwnd = IntPtr.Zero;
+                    DestroyWindow(hwnd);
+                    hwnd = IntPtr.Zero;
                 }
 
-                if (_className is not null && _hInstance != IntPtr.Zero)
+                if (className is not null && hInstance != IntPtr.Zero)
                 {
-                    UnregisterClass(_className, _hInstance);
-                    _className = null;
+                    UnregisterClass(className, hInstance);
+                    className = null;
                 }
             }
         }
@@ -145,63 +189,8 @@ namespace xsoverlay_tweak.Utils
                 throw new InvalidOperationException("Failed to register Raw Input device.");
         }
 
-        private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+        private void UnregisterDevice()
         {
-            if (msg == WM_INPUT)
-            {
-                HandleRawInput(lParam);
-                return IntPtr.Zero;
-            }
-
-            if (msg == WM_CLOSE)
-            {
-                DestroyWindow(hWnd);
-                return IntPtr.Zero;
-            }
-
-            return DefWindowProc(hWnd, msg, wParam, lParam);
-        }
-
-        private void HandleRawInput(IntPtr lParam)
-        {
-            byte[] buffer = _inputBuffer;
-            if (buffer == null)
-                return;
-
-            uint dwSize = (uint)buffer.Length;
-
-            fixed (byte* pBuffer = buffer)
-            {
-                int result = GetRawInputData(
-                    lParam,
-                    RID_INPUT,
-                    (IntPtr)pBuffer,
-                    ref dwSize,
-                    _headerSize);
-
-                if (result >= 0)
-                {
-                    RAWINPUTHEADER* header = (RAWINPUTHEADER*)pBuffer;
-
-                    if (header->hDevice != IntPtr.Zero)
-                    {
-                        RAWMOUSE* mouse = (RAWMOUSE*)(pBuffer + _headerSize);
-
-                        if (Math.Abs(mouse->lLastX) >= MOVEMENT_THRESHOLD || Math.Abs(mouse->lLastY) >= MOVEMENT_THRESHOLD)
-                            PhysicalMouseMoved?.Invoke(mouse->lLastX, mouse->lLastY);
-                    }
-                }
-            }
-        }
-
-        public void Dispose()
-        {
-            if (_disposed)
-            {
-                return;
-            }
-            _disposed = true;
-
             try
             {
                 RAWINPUTDEVICE[] rid =
@@ -219,17 +208,70 @@ namespace xsoverlay_tweak.Utils
             }
             catch
             {
-                // Safe fallback to ensure cleanup still runs
+                // Ignore fallback
             }
+        }
 
-            if (_threadId != 0 && _messageThread.IsAlive)
+        private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+        {
+            if (msg == WM_CLOSE)
             {
-                PostThreadMessage(_threadId, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
-                _messageThread.Join(TimeSpan.FromSeconds(1));
+                DestroyWindow(hWnd);
+                return IntPtr.Zero;
             }
 
-            _ready.Dispose();
-            _inputBuffer = null;
+            return DefWindowProc(hWnd, msg, wParam, lParam);
+        }
+
+        private void ProcessRawInput(IntPtr lParam, ref int totalX, ref int totalY)
+        {
+            byte[] buffer = inputBuffer;
+            if (buffer == null)
+                return;
+
+            uint dwSize = (uint)buffer.Length;
+
+            fixed (byte* pBuffer = buffer)
+            {
+                int result = GetRawInputData(
+                    lParam,
+                    RID_INPUT,
+                    (IntPtr)pBuffer,
+                    ref dwSize,
+                    headerSize);
+
+                if (result >= 0)
+                {
+                    RAWINPUTHEADER* header = (RAWINPUTHEADER*)pBuffer;
+
+                    if (header->hDevice != IntPtr.Zero)
+                    {
+                        RAWMOUSE* mouse = (RAWMOUSE*)(pBuffer + headerSize);
+                        totalX += mouse->lLastX;
+                        totalY += mouse->lLastY;
+                    }
+                }
+            }
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+            disposed = true;
+
+            UnregisterDevice();
+
+            if (threadId != 0 && messageThread.IsAlive)
+            {
+                PostThreadMessage(threadId, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                messageThread.Join(TimeSpan.FromSeconds(1));
+            }
+
+            ready.Dispose();
+            inputBuffer = null;
             GC.SuppressFinalize(this);
         }
 
@@ -275,6 +317,7 @@ namespace xsoverlay_tweak.Utils
         {
             public ushort usFlags;
             public uint ulButtons;
+            public uint ulRawButtons;
             public int lLastX;
             public int lLastY;
             public uint ulExtraInformation;
@@ -339,6 +382,10 @@ namespace xsoverlay_tweak.Utils
 
         [DllImport("user32.dll")]
         private static extern IntPtr DispatchMessage(ref MSG lpMsg);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool PeekMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
 
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]

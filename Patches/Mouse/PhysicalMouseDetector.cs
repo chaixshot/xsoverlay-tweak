@@ -23,21 +23,26 @@ namespace xsoverlay_tweak.Patches.Mouse
             mouseDetector.PhysicalMouseMoved += (x, y) =>
             {
                 if (IsEnabled())
-                    IsPhysicalMovement = true;
+                    SetPhysicalMovement(true);
             };
 
             XConfig.PhysicalMouseDetector.SettingChanged += (sender, args) =>
             {
-                if (!IsEnabled())
-                    IsPhysicalMovement = false;
+                SetPhysicalMovement(false);
             };
 
             // Clear physical movement flag when entering edit/layout mode
             XSOverlayHelper.OnToggleLayoutMode += (enabled) =>
             {
                 if (enabled && IsPhysicalMovement)
-                    IsPhysicalMovement = false;
+                    SetPhysicalMovement(false);
             };
+        }
+
+        public static void SetPhysicalMovement(bool value)
+        {
+            IsPhysicalMovement = value;
+            mouseDetector.Enabled = !value && IsEnabled();
         }
 
         // Block desktop cursor updates while physical mouse movement has taken over
@@ -72,7 +77,7 @@ namespace xsoverlay_tweak.Patches.Mouse
         public static void ClickToRegainControl(string phase)
         {
             if (IsEnabled() && IsPhysicalMovement && phase == "down")
-                IsPhysicalMovement = false;
+                SetPhysicalMovement(false);
         }
 
         private static bool IsEnabled()
