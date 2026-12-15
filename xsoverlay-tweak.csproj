@@ -5,9 +5,9 @@
     <Configurations>Debug;Release;github-release</Configurations>
     <AssemblyName>xsoverlay_tweak</AssemblyName>
     <Product>XSOverlay Tweak</Product>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>1.4.4</Version>
+    <AssemblyVersion>1.4.4</AssemblyVersion>
+    <FileVersion>1.4.4</FileVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <RootNamespace>xsoverlay_tweak</RootNamespace>
