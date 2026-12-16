@@ -6,6 +6,7 @@ using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Platform;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
+using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {
@@ -21,12 +22,19 @@ namespace xsoverlay_tweak.Patches.Overlay
             if (!IsEnabled())
                 return;
 
-            if (SurfaceField?.GetValue(__instance) is IXrSurface surface)
+            try
             {
-                int w = 512, h = 512;
-                byte[] whiteBytes = new byte[w * h * 4];
-                Array.Fill(whiteBytes, (byte)255);
-                surface.Present(w, h, whiteBytes);
+                if (SurfaceField?.GetValue(__instance) is IXrSurface surface)
+                {
+                    int w = 512, h = 512;
+                    byte[] whiteBytes = new byte[w * h * 4];
+                    Array.Fill(whiteBytes, (byte)255);
+                    surface.Present(w, h, whiteBytes);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed setting default capture overlay texture on constructor");
             }
         }
 
