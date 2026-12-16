@@ -269,21 +269,28 @@ namespace xsoverlay_tweak.Patches.Mouse
         {
             try
             {
-                string actionsPaths = Path.Combine(AppContext.BaseDirectory, "..", "..", "XSOverlay_Data", "StreamingAssets", "SteamVR", "actions.json");
-                string filePath = Path.GetFullPath(actionsPaths);
-                if (!File.Exists(filePath))
-                    return;
+                string[] candidatePaths = [
+                    Path.Combine(AppContext.BaseDirectory, "..", "..", "XSOverlay_Data", "StreamingAssets", "SteamVR", "actions.json"),
+                    Path.Combine(AppContext.BaseDirectory, "..", "..", "SharedAssets", "SteamVR", "actions.json"),
+                    Path.Combine(AppContext.BaseDirectory, "SharedAssets", "SteamVR", "actions.json")
+                ];
 
-                string json = File.ReadAllText(filePath);
+                foreach (string relativePath in candidatePaths)
+                {
+                    string filePath = Path.GetFullPath(relativePath);
+                    if (!File.Exists(filePath))
+                        continue;
 
-                if (JsonNode.Parse(json) is not JsonObject root)
-                    return;
+                    string json = File.ReadAllText(filePath);
 
-                string[] paths = ["/actions/xsoverlay/in/MouseBack", "/actions/xsoverlay/in/MouseForward"];
-                string[] labels = ["Mouse Back", "Mouse Forward"];
+                    if (JsonNode.Parse(json) is not JsonObject root)
+                        continue;
 
-                if (AreActionsAndLocalizationsExist(root, paths))
-                    return;
+                    string[] paths = ["/actions/xsoverlay/in/MouseBack", "/actions/xsoverlay/in/MouseForward"];
+                    string[] labels = ["Mouse Back", "Mouse Forward"];
+
+                    if (AreActionsAndLocalizationsExist(root, paths))
+                        continue;
 
                 JsonArray localization = root["localization"] as JsonArray;
                 JsonObject langObject = (localization?.Count > 0 ? localization[0] as JsonObject : null);
@@ -326,6 +333,7 @@ namespace xsoverlay_tweak.Patches.Mouse
 
                 if (modified)
                     File.WriteAllText(filePath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                }
             }
             catch (Exception ex)
             {
