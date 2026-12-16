@@ -135,7 +135,7 @@
   </Target>
 
   <ItemGroup>
-    <EmbeddedResource Include="Patches\Setting\setting.js" />
+    <EmbeddedResource Include="src\Patches\Setting\setting.js" />
   </ItemGroup>
 
   <ItemGroup>

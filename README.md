@@ -10,73 +10,76 @@
 ## Features
 
 ### 🖱️ Cursor
-- **Cursor Moving Interaction Fix**: Fix where Windows cursor movement events fail to interact with elements (e.g. taskbar thumbnail previews or tray icons).
-- **Double Click Confirm**: Ensures reliable and precise double-clicking using XSOverlay double-click delay and Windows double-click speed setting.
-- **Handle Scrolling**: Support horizontal scrolling.
-- **Pull Trigger Click Threshold**: Trigger pull threshold required to trigger a Left Click using SteamVR Input.
+- **Cursor Hover Interaction Fix**: Fixes Windows cursor movement events so hover actions (like taskbar thumbnail previews or system tray dragging) work properly.
+- **Reliable Double Click**: Ensures double-clicking is reliable and precise, using double-click delay settings from XSOverlay and Windows.
+- **Horizontal Scrolling**: Enables horizontal scrolling support using controller thumbsticks or gestures.
+- **Trigger Click Threshold**: The trigger pull threshold required to trigger a Left Click (uses the Trigger Value from SteamVR Input).
 
 ### 👈 Pointer
-- **Inactive Pointer Highlight**: Highlights the inactive hand's Pointer in red for easier identification.
-- **Inactive Pointer Opacity**: Sets the opacity level for the inactive hand's Pointer.
-- **Pointer Scale Multiplier**: Multiplier for the Pointer scale relative to global XSOverlay settings.
-- **Pull Trigger Pointer Lock/Smooth**: Locks or smooths the Pointer while the Trigger is held for easier double-clicking.
-- **Two Handed Mode**: Allows both hands to become active at the same time to perform clicks simultaneously.
+- **Highlight Inactive Pointer**: Highlights the inactive hand's laser pointer in red for easier identification.
+- **Inactive Pointer Opacity**: Sets the opacity level for the inactive hand's laser pointer.
+- **Pointer Scale Multiplier**: Multiplier for pointer and cursor scale relative to the global XSOverlay setting.
+- **Trigger Pointer Lock & Smoothing**: Locks or smooths the pointer while holding the trigger to prevent hand movement jitter during double clicking (uses Trigger Value from SteamVR Input and Double Click Delay from XSOverlay settings).
+- **Pointer Lock Haptic**: Plays haptic feedback when Trigger Pointer Lock or Smoothing is active.
+- **Two-Handed Pointer Mode**: Allows both hand pointers to stay active simultaneously for dual-handed interaction.
 
 ### 🖐️ Wrist
-- **Dashboard Wrist**: Keeps Wrist Overlay visible while the SteamVR Dashboard is open.
-- **fpsVR Socket**: Attaches the fpsVR Overlay to a specific socket position of XSOverlay.
-- **Hide Battery**: Hide the Wrist Overlay battery information widget.
-- **Hide Invalid Battery**: Hide invalid battery devices from the Wrist Overlay.
-- **Wrist Clip Distance**: Wrist Overlay auto-hide based on head distance.
-- **Wrist Over Position**: Increases the allowed positioning radius of the Wrist Overlay.
-- **Wrist State Restore**: Restore the last Wrist Overlay state at launch.
+- **Show Wrist on VR Dashboard**: Keeps the Wrist Overlay visible while the SteamVR Dashboard is open.
+- **fpsVR Socket Attachment**: Attaches the fpsVR overlay to a specified socket position on XSOverlay.
+- **Hide Battery Widget**: Hides the battery status widget on the Wrist Overlay.
+- **Hide Disconnected Battery Devices**: Hides devices with invalid or disconnected battery status from the Wrist Overlay.
+- **Wrist Auto-Hide Distance**: Automatically hides the Wrist Overlay when beyond this distance from your headset.
+- **Extended Wrist Placement Radius**: Increases the allowed positioning radius and movement range of the Wrist Overlay.
+- **Restore Wrist Overlay State**: Restores the last Wrist Overlay visibility state when launching XSOverlay.
 
 ### ⌨️ Keyboard
-- **Ctrl Key Sticky**: Added double-tap to the Ctrl key for sticky toggle.
-- **Keyboard Holding Indicator**: Displays key-pressed animation while a key is held or sticky.
-- **Load Layout Keyboard**: Saves current keyboard state to the selected layout profile.
-- **Stutter Spam Fix**: Fixes keyboard WebView typing stutter that caused key presses to get stuck and spam.
+- **Sticky Ctrl Key (Double-Tap)**: Enables double-tapping the Ctrl key on the virtual keyboard to lock it in sticky mode.
+- **Key Hold Animation**: Displays key-pressed visual animations while a virtual keyboard key is held down or sticky.
+- **Save Keyboard State in Layouts**: Saves and restores the virtual keyboard open state with your overlay layout profiles.
+- **Typing Stutter Spam Fix**: Prevents stuck or spamming key presses caused by WebView frame stutters while typing.
 
 ### 🖱️ Mouse
-- **Mouse Button Swap**: Detects the Windows "Switch primary and secondary buttons" setting to auto-swap controller bindings.
-- **Mouse Navigation**: Custom keybindings for Mouse Forward/Back navigation.
-- **Physical Mouse Detector**: Relinquishes Pointer control when physical mouse movement is detected; click pointer to regain control.
+- **Auto-Swap Primary Mouse Buttons**: Detects Windows primary/secondary mouse button swap setting and updates controller bindings automatically.
+- **Mouse Back & Forward Navigation**: Custom keybindings for Mouse Back and Forward navigation (Press 'Bindings' tab in XSOverlay settings to open SteamVR bindings menu; edit Current Binding, add and assign button click mode for 'MouseBack' and 'Forward').
+- **Physical Mouse Override**: Relinquishes VR pointer control when physical mouse movement is detected. Click VR pointer to regain control.
 
 ### 🪟 Focused Window
-- **Focus Window Elevated**: Action when the focused window runs as Administrator and XSOverlay runs as User to prevent interaction deadlocks.
-- **Focus Window Hang**: Action when the focused window is hung or not responding to prevent interaction deadlocks.
-- **Focus Window Fullscreen**: Action if current focused or game window is in fullscreen mode when entering Layout Mode.
-- **Focus Window Fullscreen Excludes**: Process exclusion list for Focus Window Fullscreen handling.
+- **Admin Window Action**: Action taken when the focused window runs as Administrator while XSOverlay runs as User, preventing interaction deadlocks.
+- **Unresponsive Window Action**: Action taken when the focused window is unresponsive or frozen, preventing interaction deadlocks.
+- **Fullscreen Window Action**: Action taken when toggling Layout Mode while the focused window or game is in fullscreen.
+- **Fullscreen Action Excluded Processes**: List of process names excluded from Fullscreen Window handling.
 
 ### 📳 Haptic Feedback
-- **Double Click Haptic**: Haptic feedback on double-click.
-- **Grab Haptic**: Haptic feedback when grabbing any overlay.
-- **Keyboard Press Haptic**: Haptic feedback when pressing a keyboard key.
-- **Overlay Swap Haptic**: Haptic feedback when switching active overlays.
-- **Sticky Key Haptic**: Haptic feedback when a sticky key is active.
-- **Pull Trigger Pointer Lock Haptic**: Haptic feedback when Pull Trigger Pointer Lock activates.
-- **Toggle Layout Mode Haptic**: Haptic feedback when toggling Layout Mode.
+- **Double Click Haptic**: Plays haptic feedback when double-clicking.
+- **Overlay Grab Haptic**: Plays haptic feedback when grabbing any overlay.
+- **Keyboard Key Press Haptic**: Plays haptic feedback when pressing a key on the virtual keyboard.
+- **Overlay Switch Haptic**: Plays haptic feedback when the laser pointer switches target overlays.
+- **Sticky Key Toggle Haptic**: Plays haptic feedback when a virtual keyboard key toggles sticky state.
+- **Layout Mode Toggle Haptic**: Plays haptic feedback when entering or exiting Layout Mode.
 
 ### ✨ Overlay
-- **Default Capture Overlay Texture**: Initializes new Capture Overlays with a white texture to prevent initial spawn invisibility.
-- **Overlay Attach Smooth**: Adds position and rotation dampening controls to the Window Settings flyout for smooth overlay attachment.
-- **Overlay Confirm Close**: Requires pressing the close overlay button three times to close.
-- **Overlay Curve Auto Refresh**: Automatically applies Overlay Curve changes to all active overlay behaviors.
-
-### 🧰 Window Toolbar
-- **Window Toolbar Curve**: Curves the Window Toolbar Overlay along with its attached overlay.
-- **Window Toolbar Gesture**: Right-click on the Window Toolbar to switch windows or use thumbstick scrolling for the window list.
-- **Window Toolbar Keyboard**: Adds a keyboard summon button to the Capture Overlay Toolbar.
-- **Customizable Toolbar Shortcuts**: Toggle individual shortcut buttons on the Window Toolbar including Copy, Paste, Cut, Undo, Redo, Show Desktop, Back, Forward, Close Window, Close App, Task View, and Switch Window.
+- **Default White Texture**: Initializes new capture overlays with a default white texture to prevent invisible spawns.
+- **Smooth Device-Attached Overlays**: Adds position and rotation smoothing controls to the Window Settings flyout for device-attached overlays.
+- **Triple-Click Overlay Close**: Requires pressing the close overlay button three times to close, preventing accidental window closure.
+- **Auto-Refresh Overlay Curvature**: Automatically applies Overlay Curve changes to all active overlay behaviors.
 
 ### 💡 Quality of Life
-- **Notification Leashed Tracker**: Notification tracking using leash-like movement behavior instead of smooth tracking.
-- **WebView Wider Scrollbar**: Makes WebView scrollbars wider for easier interaction.
-- **Windows Accent Color**: Syncs Windows DWM accent color as the XSOverlay accent color.
+- **Leashed Notification Movement**: Tracks notification popups using smooth leash-style physics instead of rigid movement.
+- **Wider Web View Scrollbars**: Makes Web View scrollbars wider for easier VR pointer interaction.
+- **Use Windows Accent Color**: Uses Windows system accent color for XSOverlay UI theme highlights.
+
+### 🧰 Window Toolbar
+- **Curved Window Toolbar**: Curves the Window Toolbar to match the curvature of its attached window.
+- **Toolbar Switch & Scroll Gesture**: Right-click toolbar to switch to previous window, or scroll thumbstick to browse the window list.
+- **Toolbar Keyboard Button**: Adds a virtual keyboard toggle button to the Window Toolbar.
+- **Toolbar Shortcuts**: Toggle individual shortcut buttons on the Window Toolbar including Copy, Paste, Cut, Undo, Redo, Show Desktop, Back, Forward, Close Window, Close App, Task View, and Switch Window.
 
 ### 🔧 Fix
-- **Cursor Jump Fix**: Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.
-- **Window List Safety**: Suppresses Windows Graphics Capture COMExceptions to prevent crashes when querying window lists.
+- **1-Frame Cursor Jump Fix**: Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.
+- **Safe Window List Querying**: Prevents crashes and unhandled exceptions by suppressing Windows Graphics Capture COMExceptions when querying window lists.
+
+### ℹ️ About
+- **Update Notifications**: Displays a notification when a new version of XSOverlay Tweak is available.
 
 ## ⛏️ Installation
 1. Download the plugin ZIP from [Releases](https://github.com/chaixshot/xsoverlay-tweak/releases/latest)
