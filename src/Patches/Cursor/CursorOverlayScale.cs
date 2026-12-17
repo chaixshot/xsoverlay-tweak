@@ -6,16 +6,16 @@ using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.XR;
 using xsoverlay_tweak.Config;
 
-namespace xsoverlay_tweak.Patches.Fix
+namespace xsoverlay_tweak.Patches.Cursor
 {
     [HarmonyPatch]
-    internal class CursorOverlayFix
+    internal class CursorOverlayScale
     {
         [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "ScaleDesktopCursor")]
         [HarmonyPostfix]
         public static void ApplyCursorOverlayScaling(DesktopOverlay desktop, TrackedPose head, ref DesktopCursor? __result)
         {
-            if (__result == null || desktop == null || !head.Valid || desktop.FrameWidth <= 0 || desktop.FrameHeight <= 0)
+            if (!IsEnabled() || __result == null || desktop == null || !head.Valid || desktop.FrameWidth <= 0 || desktop.FrameHeight <= 0)
                 return;
 
             DesktopCursor cursorValue = __result.Value;
@@ -30,10 +30,14 @@ namespace xsoverlay_tweak.Patches.Fix
 
             Vector3 hitPoint = OverlayIntersection.Point(desktop.Placement, aspect, cursorValue.Position);
             float dist = Vector3.Distance(head.Transform.Translation, hitPoint);
-            float pointerScaleMult = XConfig.PointerScaleMultiply.Value / 100f;
-            float widthInMeters = 0.012f * Math.Clamp(dist * 0.5f, 1f, 10f) * targetOverlayWidthInMeters * pointerScaleMult;
+            float widthInMeters = 0.016f * Math.Clamp(dist * 0.5f, 1f, 10f) * targetOverlayWidthInMeters;
 
             __result = new DesktopCursor?(new DesktopCursor(cursorValue.Image, cursorValue.Position, widthInMeters));
+        }
+
+        private static bool IsEnabled()
+        {
+            return XConfig.CursorOverlayScale.Value;
         }
     }
 }

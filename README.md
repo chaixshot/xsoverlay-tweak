@@ -11,6 +11,7 @@
 
 ### 🖱️ Cursor
 - **Cursor Hover Interaction Fix**: Fixes Windows cursor movement events so hover actions (like taskbar thumbnail previews or system tray dragging) work properly.
+- **Desktop Cursor Scaling**: Desktop cursor overlay scaling relative to target overlay size and distance.
 - **Reliable Double Click**: Ensures double-clicking is reliable and precise, using double-click delay settings from XSOverlay and Windows.
 - **Horizontal Scrolling**: Enables horizontal scrolling support using controller thumbsticks or gestures.
 - **Trigger Click Threshold**: The trigger pull threshold required to trigger a Left Click (uses the Trigger Value from SteamVR Input).

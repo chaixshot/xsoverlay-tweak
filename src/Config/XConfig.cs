@@ -12,6 +12,7 @@ namespace xsoverlay_tweak.Config
 
         // Cursor
         public static ConfigEntry<bool> CursorMovingInteractionFix;
+        public static ConfigEntry<bool> CursorOverlayScale;
         public static ConfigEntry<bool> DoubleClickConfirm;
         public static ConfigEntry<bool> HandleScrolling;
         public static ConfigEntry<float> PullTriggerClickThreshold;
@@ -114,6 +115,7 @@ namespace xsoverlay_tweak.Config
         {
             // Cursor
             CursorMovingInteractionFix = cfg.Bind("Cursor", "CursorMovingInteractionFix", true, "Fixes Windows cursor movement events so hover actions (like taskbar thumbnail previews or system tray dragging) work properly.");
+            CursorOverlayScale = cfg.Bind("Cursor", "CursorOverlayScale", true, "Desktop cursor overlay scaling relative to target overlay size and distance.");
             DoubleClickConfirm = cfg.Bind("Cursor", "DoubleClickConfirm", true, "Ensures double-clicking is reliable and precise, using double-click delay settings from XSOverlay and Windows.");
             HandleScrolling = cfg.Bind("Cursor", "HandleScrolling", true, "Enables horizontal scrolling support using controller thumbsticks or gestures.");
             PullTriggerClickThreshold = cfg.Bind("Cursor", "PullTriggerClickThreshold", 0.5f, "The trigger pull threshold required to trigger a Left Click.\n\n- Uses the Trigger Value from SteamVR Input.");

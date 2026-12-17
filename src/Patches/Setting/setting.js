@@ -24,6 +24,7 @@ const SECTIONS = [
     {
         name: 'Cursor', priority: 1, settings: [
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorMovingInteractionFix', name: 'Cursor Hover Interaction Fix', description: 'Fixes Windows cursor movement events so hover actions (like taskbar thumbnail previews or system tray dragging) work properly.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorOverlayScale', name: 'Desktop Cursor Scaling', description: 'Desktop cursor overlay scaling relative to target overlay size and distance.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.DoubleClickConfirm', name: 'Reliable Double Click', description: 'Ensures double-clicking is reliable and precise, using double-click delay settings from XSOverlay and Windows.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.HandleScrolling', name: 'Horizontal Scrolling', description: 'Enables horizontal scrolling support using controller thumbsticks or gestures.', default: true },
             { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.PullTriggerClickThreshold', name: 'Trigger Click Threshold', description: 'The trigger pull threshold required to trigger a Left Click.<br><br><b>- Uses the Trigger Value from SteamVR Input.</b>', default: 0.5, options: [0.1, 0.9, 0.1], unit: 'Unit' },

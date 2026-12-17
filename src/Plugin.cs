@@ -41,6 +41,7 @@ namespace xsoverlay_tweak
 
                 // Cursor
                 harmony.CreateClassProcessor(typeof(Patches.Cursor.CursorMovingInteractionFix)).Patch();
+                harmony.CreateClassProcessor(typeof(Patches.Cursor.CursorOverlayScale)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Cursor.DoubleClickConfirm)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Cursor.HandleScrolling)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Cursor.PullTriggerClickThreshold)).Patch();
@@ -103,7 +104,6 @@ namespace xsoverlay_tweak
 
                 // Fix
                 harmony.CreateClassProcessor(typeof(Patches.Fix.CursorJumpFix)).Patch();
-                harmony.CreateClassProcessor(typeof(Patches.Fix.CursorOverlayFix)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Fix.WindowListSafetyFix)).Patch();
 
                 harmony.CreateClassProcessor(typeof(Patches.Setting.SettingPage)).Patch();
