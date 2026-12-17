@@ -18,7 +18,7 @@ namespace xsoverlay_tweak.Patches.Haptic
         [HarmonyPrefix]
         public static void PlayHapticOnOverlaySwap(ControllerPointer __instance, IOverlayContent target)
         {
-            if (!IsEnabled())
+            if (!IsEnabled() || __instance != ActiveHandMonitor.ActivePointer)
                 return;
 
             IOverlayContent previousHover = __instance.Hovered;
