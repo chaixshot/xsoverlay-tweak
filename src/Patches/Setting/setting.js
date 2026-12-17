@@ -99,7 +99,20 @@ const SECTIONS = [
         ]
     },
     {
-        name: 'Window Toolbar', priority: 10, settings: [
+        name: 'Windows Notifications', priority: 10, settings: [
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WinNotifications', name: 'Forward Windows Notifications', description: 'Forwards Windows desktop toast notifications into XSOverlay using OS events.', default: true },
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WinNotificationDynamicTimeout', name: 'Dynamic Display Duration', description: 'Automatically adjusts notification display duration based on text length and reading speed.', default: true, reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.WinNotifications', true), paddingLeft: '30px' },
+            { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.WinNotificationDefaultTimeout', name: 'Default Duration', description: 'Fallback display duration when Dynamic Display Duration is disabled.', default: 5, options: [1, 30, 0.5], unit: 's', reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.WinNotifications', true), paddingLeft: '30px' },
+            { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.WinNotificationReadingSpeed', name: 'Reading Speed', description: 'Estimated words per minute used to calculate dynamic notification display duration.', default: 238, options: [100, 500, 10], unit: 'WPM', reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.WinNotifications', true), paddingLeft: '30px' },
+            { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.WinNotificationMinTimeout', name: 'Minimum Duration', description: 'Shortest allowed display duration for dynamic notifications.', default: 2, options: [1, 15, 0.5], unit: 's', reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.WinNotifications', true), paddingLeft: '30px' },
+            { type: Ui.ComponentType.Slider, id: 'XSOverlayTweak.WinNotificationMaxTimeout', name: 'Maximum Duration', description: 'Longest allowed display duration for dynamic notifications.', default: 120, options: [10, 180, 5], unit: 's', reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.WinNotifications', true), paddingLeft: '30px' },
+            { type: Ui.ComponentType.Dropdown, id: 'XSOverlayTweak.WinNotificationFilterMode', name: 'App Filter Mode', description: 'Choose whether the Filtered Apps list blocks matching apps (Blacklist) or allows only matching apps (Whitelist).', default: 'Blacklist (Block Listed)', options: ['Blacklist (Block Listed)', 'Whitelist (Allow Only Listed)'], reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.WinNotifications', true), paddingLeft: '30px' },
+            { type: Ui.ComponentType.Item, id: 'XSOverlayTweak.WinNotificationAppList', name: 'Filtered Apps', description: 'Applications to block or allow by App Name or Package ID.', default: '[]', reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.WinNotifications', true), emptyText: 'No filtered apps.', requestCommand: 'Tweak_RequestNotificationApps', responseCommand: 'Tweak_NotificationApps', pickerTitle: 'Notification & Running Apps', emptyPickerText: 'No apps detected yet.', itemIcon: 'bi-bell', itemKey: 'AppName', titleKey: 'AppId', allowManualEntry: true, manualPlaceholder: 'Type App Name or Package ID...', paddingLeft: '30px' },
+            { type: Ui.ComponentType.Button, id: 'XSOverlayTweak.TestWinNotification', name: 'Send Test Notification', description: 'Sends a sample notification through XSOverlay Tweak to verify VR display.', default: 'bell', reliesOnSetting: new Ui.ParentSetting('XSOverlayTweak.WinNotifications', true), paddingLeft: '30px' },
+        ]
+    },
+    {
+        name: 'Window Toolbar', priority: 11, settings: [
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarCurve', name: 'Curved Window Toolbar', description: 'Curves the Window Toolbar to match the curvature of its attached window.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarGesture', name: 'Toolbar Switch & Scroll Gesture', description: 'Right-click toolbar to switch to previous window, or scroll thumbstick to browse the window list.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarKeyboard', name: 'Toolbar Keyboard Button', description: 'Adds a virtual keyboard toggle button to the Window Toolbar.', default: true },
@@ -118,14 +131,14 @@ const SECTIONS = [
         ]
     },
     {
-        name: 'Fix', priority: 11, settings: [
+        name: 'Fix', priority: 12, settings: [
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorJumpFix', name: '1-Frame Cursor Jump Fix', description: 'Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorOverlayScale', name: 'Desktop Cursor Scaling', description: 'Desktop cursor overlay scaling and size relative to distance and pointer multiplier.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowListSafety', name: 'Safe Window List Querying', description: 'Prevents crashes and unhandled exceptions by suppressing Windows Graphics Capture COMExceptions when querying window lists.', default: true },
         ]
     },
     {
-        name: 'About', priority: 12, settings: [
+        name: 'About', priority: 13, settings: [
             { type: Ui.ComponentType.Text, description: '<br>Version: <<Version>>' },
             { type: Ui.ComponentType.Button, id: 'XSOverlayTweak.CheckForUpdate', name: 'Check for Updates', description: 'Check for the latest version of XSOverlay Tweak.', default: 'arrow-clockwise' },
             { type: Ui.ComponentType.Button, id: 'XSOverlayTweak.OpenGitHub', name: 'Open GitHub', description: 'Visit the XSOverlay Tweak GitHub page.', default: 'github' },
@@ -239,6 +252,8 @@ const createItemListSetting = (setting, defaultValue, parent) => {
         itemIcon: setting.itemIcon ?? 'bi-window',
         itemKey: setting.itemKey ?? 'Item',
         titleKey: setting.titleKey ?? 'Title',
+        allowManualEntry: !!setting.allowManualEntry,
+        manualPlaceholder: setting.manualPlaceholder ?? 'Enter name...',
         buildItem: typeof setting.buildItem === 'function' ? setting.buildItem : null
     };
 
@@ -287,6 +302,45 @@ const createItemListSetting = (setting, defaultValue, parent) => {
 
     const pickerList = Ui.CreateElement(picker, 'div', []);
     pickerList.style.cssText = 'max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:4px;';
+
+    let manualRow = null;
+    if (cfg.allowManualEntry) {
+        manualRow = Ui.CreateElement(picker, 'div', []);
+        manualRow.style.cssText = 'display:flex; gap:6px; margin-top:4px; align-items:center;';
+
+        const manualInput = Ui.CreateElement(manualRow, 'input', []);
+        manualInput.type = 'text';
+        manualInput.placeholder = cfg.manualPlaceholder;
+        manualInput.style.cssText = 'flex:1; min-width:0; height:32px; padding:0 10px; border-radius:6px; border:1px solid var(--theme-hi); background:var(--theme-mid); color:var(--theme-contrasting); font-size:13px; outline:none;';
+
+        const manualAddBtn = Ui.CreateElement(manualRow, 'button', ['settings-button-basic']);
+        manualAddBtn.type = 'button';
+        manualAddBtn.title = 'Add Custom';
+        manualAddBtn.style.cssText = 'width:auto; height:32px; margin:0; padding:0 12px; display:inline-flex; align-items:center; gap:4px; color:var(--theme-contrasting); font-size:13px; cursor:pointer;';
+        manualAddBtn.innerHTML = '<i class="bi bi-plus-lg"></i><span>Add</span>';
+
+        const commitManual = () => {
+            const val = manualInput.value.trim();
+            if (!val) return;
+            const exists = items.some(x => procNameOf(x).toLowerCase() === val.toLowerCase());
+            if (!exists) {
+                items.push({ [cfg.itemKey]: val, [cfg.titleKey]: '' });
+                saveItems();
+            }
+            manualInput.value = '';
+        };
+
+        manualAddBtn.addEventListener('click', () => {
+            setTimeout(() => manualAddBtn.blur(), 100);
+            commitManual();
+        });
+        manualInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                commitManual();
+            }
+        });
+    }
 
     const listEl = Ui.CreateElement(wrapper, 'div', []);
     listEl.style.cssText = 'display:flex; flex-direction:column; gap:6px; margin-top:8px;';
@@ -637,7 +691,7 @@ function updateHtmlDescriptions() {
     pageRoot.querySelectorAll('.description-text').forEach(el => {
         const key = el.getAttribute('translationKey');
         if (key && key.includes('<')) {
-            el.innerHTML = key;
+            el.innerHTML = window.TextConvert?.tmpToHtml(key) ?? key;
         }
     });
 }

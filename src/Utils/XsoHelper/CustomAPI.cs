@@ -74,6 +74,7 @@ namespace xsoverlay_tweak.Utils.XsoHelper
                     case "tweak_toggleperformancestats":
                     case "tweak_windowtoolbarshortcut":
                     case "tweak_requestwindowprocesses":
+                    case "tweak_requestnotificationapps":
                         {
                             if (UnhandledField(__instance)?.GetValue(__instance) is HashSet<string> unhandled)
                                 lock (unhandled) { unhandled.Add(command); }

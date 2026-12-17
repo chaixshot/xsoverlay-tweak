@@ -68,6 +68,11 @@
 - **Wider Web View Scrollbars**: Makes Web View scrollbars wider for easier VR pointer interaction.
 - **Use Windows Accent Color**: Uses Windows system accent color for XSOverlay UI theme highlights.
 
+### 🔔 Windows Notifications
+- **Forward Windows Notifications**: Event-driven Windows toast notification listener that forwards desktop notifications directly into XSOverlay.
+- **Dynamic Display Duration**: Automatically scales notification display time from word count and reading speed (WPM).
+- **Whitelist / Blacklist App Filter**: Include or exclude apps by App Name or Package ID from detected notification/running apps or manual entry.
+
 ### 🧰 Window Toolbar
 - **Curved Window Toolbar**: Curves the Window Toolbar to match the curvature of its attached window.
 - **Toolbar Switch & Scroll Gesture**: Right-click toolbar to switch to previous window, or scroll thumbstick to browse the window list.
@@ -105,6 +110,21 @@ To use the Mouse Back/Forward features:
 1. Open XSOverlay Settings and go to the **Bindings** tab.
 2. This opens the SteamVR bindings menu.
 3. Edit your current binding and add a button for the `Mouse Back` and `Mouse Forward` actions.
+
+## 🔔 Windows Notification Access Setup
+If `Forward Windows Notifications` fails or logs `Windows Notification access denied`, grant notification access in Windows:
+
+### Windows 10
+1. Open **Settings** (`Win + I`) and go to **Privacy**.
+2. Select **Notifications** under **App permissions** in the left sidebar.
+3. Turn on **Allow access to notifications on this device** and **Allow apps to access your notifications**.
+4. Ensure **XSOverlay** is set to **On** if it appears in the app list.
+
+### Windows 11
+1. Open **Settings** (`Win + I`) and go to **Privacy & security**.
+2. Scroll down to **System** and select **Notifications**.
+3. Turn on **Notification access** and **Let apps access your notifications**.
+4. Ensure **XSOverlay** is set to **On** if it appears in the app list.
 
 ## 🔨 Build From Source
 1. Download the repo from [GitHub](https://github.com/chaixshot/xsoverlay-font-changer/archive/refs/heads/main.zip)

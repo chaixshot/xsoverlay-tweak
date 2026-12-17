@@ -95,6 +95,9 @@ namespace xsoverlay_tweak
                 harmony.CreateClassProcessor(typeof(Patches.QualityOfLife.WebViewWiderScroll)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.QualityOfLife.WindowsAccentColor)).Patch();
 
+                //Windows Notifications
+                harmony.CreateClassProcessor(typeof(Patches.WindowsNotifications.WindowsNotifications)).Patch();
+
                 // Window Toolbar
                 harmony.CreateClassProcessor(typeof(Patches.WindowToolbar.WindowToolbarCurve)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.WindowToolbar.WindowToolbarGesture)).Patch();

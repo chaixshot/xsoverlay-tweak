@@ -71,6 +71,17 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<bool> WebViewWiderScroll;
         public static ConfigEntry<bool> WindowsAccentColor;
 
+        // Windows Notifications
+        public static ConfigEntry<bool> WinNotifications;
+        public static ConfigEntry<bool> WinNotificationDynamicTimeout;
+        public static ConfigEntry<float> WinNotificationDefaultTimeout;
+        public static ConfigEntry<int> WinNotificationReadingSpeed;
+        public static ConfigEntry<float> WinNotificationMinTimeout;
+        public static ConfigEntry<float> WinNotificationMaxTimeout;
+        public static ConfigEntry<int> WinNotificationFilterMode;
+        public sealed record NotificationAppItem(string AppName, string AppId = "");
+        public static ConfigEntry<List<NotificationAppItem>> WinNotificationAppList;
+
         // Window Toolbar
         public static ConfigEntry<bool> WindowToolbarCurve;
         public static ConfigEntry<bool> WindowToolbarGesture;
@@ -171,6 +182,16 @@ namespace xsoverlay_tweak.Config
             NotificationLeashedTracker = cfg.Bind("QualityOfLife", "NotificationLeashedTracker", 2, "Tracks notification popups using smooth leash-style physics instead of rigid movement.");
             WebViewWiderScroll = cfg.Bind("QualityOfLife", "WebViewWiderScroll", true, "Makes Web View scrollbars wider for easier VR pointer interaction.");
             WindowsAccentColor = cfg.Bind("QualityOfLife", "WindowsAccentColor", true, "Uses Windows system accent color for XSOverlay UI theme highlights.");
+
+            // Windows Notifications
+            WinNotifications = cfg.Bind("WindowsNotifications", "WinNotifications", true, "Forwards Windows desktop toast notifications into XSOverlay using OS events.");
+            WinNotificationDynamicTimeout = cfg.Bind("WindowsNotifications", "WinNotificationDynamicTimeout", true, "Automatically adjusts notification display duration based on text length and reading speed.");
+            WinNotificationDefaultTimeout = cfg.Bind("WindowsNotifications", "WinNotificationDefaultTimeout", 5.0f, "Fallback display duration when Dynamic Display Duration is disabled.");
+            WinNotificationReadingSpeed = cfg.Bind("WindowsNotifications", "WinNotificationReadingSpeed", 238, "Estimated words per minute used to calculate dynamic notification display duration.");
+            WinNotificationMinTimeout = cfg.Bind("WindowsNotifications", "WinNotificationMinTimeout", 2.0f, "Shortest allowed display duration for dynamic notifications.");
+            WinNotificationMaxTimeout = cfg.Bind("WindowsNotifications", "WinNotificationMaxTimeout", 120.0f, "Longest allowed display duration for dynamic notifications.");
+            WinNotificationFilterMode = cfg.Bind("WindowsNotifications", "WinNotificationFilterMode", 0, "Choose whether the Filtered Apps list blocks matching apps (Blacklist) or allows only matching apps (Whitelist).");
+            WinNotificationAppList = cfg.Bind("WindowsNotifications", "WinNotificationAppList", new List<NotificationAppItem>(), "Applications to block or allow by App Name or Package ID.");
 
             // Window Toolbar
             WindowToolbarCurve = cfg.Bind("WindowToolbar", "WindowToolbarCurve", true, "Curves the Window Toolbar to match the curvature of its attached window.");
