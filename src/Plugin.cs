@@ -103,7 +103,7 @@ namespace xsoverlay_tweak
 
                 // Fix
                 harmony.CreateClassProcessor(typeof(Patches.Fix.CursorJumpFix)).Patch();
-                harmony.CreateClassProcessor(typeof(Patches.Fix.CursorOverlayFix)).Patch();
+                harmony.CreateClassProcessor(typeof(Patches.Fix.CursorOverlayScale)).Patch();
                 harmony.CreateClassProcessor(typeof(Patches.Fix.WindowListSafetyFix)).Patch();
 
                 harmony.CreateClassProcessor(typeof(Patches.Setting.SettingPage)).Patch();
