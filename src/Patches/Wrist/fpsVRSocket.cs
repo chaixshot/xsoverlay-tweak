@@ -364,7 +364,7 @@ namespace xsoverlay_tweak.Patches.Wrist
                 case SocketPosition.Bottom:
                     {
                         float xsoHeight = (xsoHeightInMeters / 2f) - 0.01f;
-                        bool hasBattery = !HideBattery.IsEnabled() || !HideBattery.Devices.Count.Equals(0);
+                        bool hasBattery = !HideBattery.IsHideInvalidBatteryEnabled() || !HideBattery.Devices.Count.Equals(0);
 
                         if (!hasBattery)
                             xsoHeight -= 0.02f;

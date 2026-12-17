@@ -14,14 +14,14 @@ namespace xsoverlay_tweak.Patches.Wrist
         [HarmonyPrefix]
         public static void DeviceManager(string command, ref object body)
         {
-            if (!IsEnabled())
+            if (!IsHideInvalidBatteryEnabled())
                 return;
 
             Devices.Clear();
             if (command != "UpdateDeviceInformation")
                 return;
 
-            if (IsHideEnable())
+            if (IsHideBatteryEnable())
             {
                 body = new JsonArray();
                 return;
@@ -35,21 +35,23 @@ namespace xsoverlay_tweak.Patches.Wrist
                 {
                     if (node is JsonObject obj)
                     {
-                        float battery = 1f;
+                        bool isInvalid = false;
+
+                        float battery = 0f;
+                        bool hasBatteryValue = false;
                         if (obj.TryGetPropertyValue("Battery", out var batNode) || obj.TryGetPropertyValue("battery", out batNode))
                         {
-                            if (batNode != null)
-                                float.TryParse(batNode.ToString(), out battery);
+                            if (batNode != null && float.TryParse(batNode.ToString(), out float batVal))
+                            {
+                                battery = batVal;
+                                hasBatteryValue = true;
+                            }
                         }
 
-                        bool isSupported = true;
-                        if (obj.TryGetPropertyValue("IsSupported", out var supNode) || obj.TryGetPropertyValue("isSupported", out supNode))
-                        {
-                            if (supNode != null)
-                                bool.TryParse(supNode.ToString(), out isSupported);
-                        }
+                        if (!hasBatteryValue || battery <= 0f)
+                            isInvalid = true;
 
-                        if (battery <= 0f || !isSupported)
+                        if (isInvalid)
                             toRemove.Add(node);
                         else
                             Devices.Add(obj);
@@ -61,12 +63,12 @@ namespace xsoverlay_tweak.Patches.Wrist
             }
         }
 
-        public static bool IsEnabled()
+        public static bool IsHideInvalidBatteryEnabled()
         {
-            return XConfig.HideInvalidBattery.Value || IsHideEnable();
+            return XConfig.HideInvalidBattery.Value || IsHideBatteryEnable();
         }
 
-        private static bool IsHideEnable()
+        private static bool IsHideBatteryEnable()
         {
             return XConfig.HideBattery.Value;
         }
