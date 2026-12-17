@@ -3,12 +3,14 @@ using System;
 using System.Drawing;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using XSOverlay.Overlays.Content;
 using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.Platform.Windows;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Patches.Mouse;
+using xsoverlay_tweak.Utils.XsoHelper;
 
 namespace xsoverlay_tweak.Patches.Cursor
 {
@@ -51,22 +53,30 @@ namespace xsoverlay_tweak.Patches.Cursor
             }
         }
 
+        private static readonly FieldInfo HeldField = AccessTools.Field(typeof(ControllerPointer), "held");
+
         [HarmonyPatch(typeof(XSOverlay.Overlays.Interaction.ControllerPointer), "MoveHover")]
         [HarmonyPrefix]
-        public static void UnHoverDesktopDismissEvent(ControllerPointer __instance, IOverlayContent target)
+        public static async void UnHoverDesktopDismissEvent(ControllerPointer __instance, IOverlayContent target)
         {
-            if (!IsEnabled())
+            if (!IsEnabled() || __instance != ActiveHandMonitor.ActivePointer)
                 return;
 
             IOverlayContent previousOverlay = __instance.Hovered;
             if (previousOverlay is DesktopOverlay && previousOverlay != target)
             {
-                if (previousOverlay.Input is XSOverlay.Platform.IDesktopMouseTarget desktopMouse)
+                bool isHeld = (HeldField?.GetValue(__instance) as bool?) ?? (__instance.InteractionTarget != null);
+                if (!isHeld)
                 {
-                    desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, 0, 0, XSOverlay.Platform.MouseButton.Left);
-                    mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
+                    if (previousOverlay.Input is XSOverlay.Platform.IDesktopMouseTarget desktopMouse)
+                    {
+                        desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, 0, 0, XSOverlay.Platform.MouseButton.Left);
+                        mouse_event(MOUSEEVENTF_MOVE, 1, 1, 0, 0);
 
-                    desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, lastX, lastY, XSOverlay.Platform.MouseButton.Left);
+                        await Task.Delay(100);
+
+                        desktopMouse.DesktopMouse(XSOverlay.Platform.MouseAction.Move, lastX, lastY, XSOverlay.Platform.MouseButton.Left);
+                    }
                 }
             }
         }
