@@ -123,6 +123,16 @@ namespace xsoverlay_tweak.Patches.Setting
 
         private static bool TryHandleSpecialSetting(string key, ref bool result)
         {
+            if (string.Equals(key, "TestWinNotification", StringComparison.OrdinalIgnoreCase))
+            {
+                Logger.Info("TestWinNotification requested from Settings UI.");
+                if (OperatingSystem.IsWindows())
+                    WindowsNotifications.WindowsNotifications.SendTestNotification();
+
+                result = true;
+                return true;
+            }
+
             if (string.Equals(key, "CheckForUpdate", StringComparison.OrdinalIgnoreCase))
             {
                 Logger.Info("CheckForUpdate requested from Settings UI.");

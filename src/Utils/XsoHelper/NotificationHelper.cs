@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using System;
 using System.Collections.Concurrent;
 using System.Reflection;
@@ -30,6 +30,17 @@ namespace xsoverlay_tweak.Utils.XsoHelper
                 CaptureHostCommands(hostCommands);
         }
 
+        [HarmonyPatch("XSOverlay.App.HostCommands", "Update")]
+        [HarmonyPostfix]
+        public static void OnHostCommandsUpdate(object __instance)
+        {
+            if (hostCommandsInstance == null && __instance != null)
+                CaptureHostCommands(__instance);
+
+            if (!queuedNotifications.IsEmpty)
+                FlushQueue();
+        }
+
         public static void CaptureHostCommands(object instance)
         {
             if (instance != null && hostCommandsInstance == null)
@@ -40,7 +51,7 @@ namespace xsoverlay_tweak.Utils.XsoHelper
             }
         }
 
-        public static void Send(string title, string content = "", float timeout = 5f, string icon = "default", string audioPath = "default", float volume = 0.5f)
+        public static void Send(string title, string content = "", float timeout = 5f, string icon = "default", string audioPath = "default", float volume = 0.5f, string sourceApp = null, float? height = null, bool useBase64Icon = false)
         {
             var notif = new
             {
@@ -48,31 +59,17 @@ namespace xsoverlay_tweak.Utils.XsoHelper
                 title = title ?? string.Empty,
                 content = content ?? string.Empty,
                 timeout = timeout,
-                height = (float)CalculateHeight(content),
-                sourceApp = MyPluginInfo.PLUGIN_NAME,
+                height = height ?? (float)CalculateHeight(content),
+                sourceApp = string.IsNullOrWhiteSpace(sourceApp) ? MyPluginInfo.PLUGIN_NAME : sourceApp,
                 volume = volume,
                 audioPath = audioPath ?? "default",
                 icon = icon ?? "default",
+                useBase64Icon = useBase64Icon,
                 opacity = 1f
             };
 
             string jsonPayload = JsonSerializer.Serialize(notif);
-
-            if (hostCommandsInstance != null && publishNotificationMethod != null)
-            {
-                try
-                {
-                    publishNotificationMethod.Invoke(hostCommandsInstance, [jsonPayload, false]);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error(ex, "Failed to send notification directly.");
-                }
-            }
-            else
-            {
-                queuedNotifications.Enqueue(jsonPayload);
-            }
+            queuedNotifications.Enqueue(jsonPayload);
         }
 
         private static void FlushQueue()
