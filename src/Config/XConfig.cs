@@ -1,14 +1,11 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
-using xsoverlay_tweak.Utils;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Config
 {
     internal class XConfig
     {
         public static ConfigFile Config { get; private set; }
-        public static string ConfigPath { get; } = Path.Combine(Path.GetDirectoryName(typeof(XConfig).Assembly.Location) ?? Path.Combine(AppContext.BaseDirectory, "mods"), "xsoverlay_tweak.cfg");
 
         // Cursor
         public static ConfigEntry<bool> CursorMovingInteractionFix;
@@ -109,7 +106,7 @@ namespace xsoverlay_tweak.Config
 
         public static void Init()
         {
-            Config = new ConfigFile(ConfigPath)
+            Config = new ConfigFile()
             {
                 SaveOnConfigSet = false
             };
@@ -119,7 +116,7 @@ namespace xsoverlay_tweak.Config
             Config.WriteToDisk();
             Config.SaveOnConfigSet = true;
             Config.StartWatching();
-            Logger.Info($"Loaded config from {ConfigPath}");
+            Logger.Info($"Loaded config from {Config.ConfigFilePath}");
         }
 
         public static void AllConfig(ConfigFile cfg)

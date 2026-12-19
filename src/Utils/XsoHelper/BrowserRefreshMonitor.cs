@@ -4,6 +4,7 @@ using System.Collections;
 using System.Reflection;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Utils.XsoHelper
 {
@@ -29,6 +30,7 @@ namespace xsoverlay_tweak.Utils.XsoHelper
 
                 MethodInfo receiveMethod = AccessTools.Method(remoteSessionType, "Receive");
                 harmony.Patch(receiveMethod, postfix: new HarmonyMethod(typeof(BrowserRefreshMonitor), nameof(OnRemoteBrowserReceive)));
+
                 Logger.Info("Successfully patched RemoteBrowserSession.Receive for browser refresh monitoring.");
 
                 MethodInfo navigateMethod = AccessTools.Method(remoteSessionType, "Navigate", [typeof(string)]);

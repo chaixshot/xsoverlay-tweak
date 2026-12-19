@@ -1,8 +1,8 @@
 using HarmonyLib;
 using System;
 using System.Collections.Generic;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Fix
 {

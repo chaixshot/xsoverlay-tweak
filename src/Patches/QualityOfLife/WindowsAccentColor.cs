@@ -6,8 +6,8 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using XSOverlay.Settings;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.QualityOfLife
 {

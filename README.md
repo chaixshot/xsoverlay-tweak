@@ -93,8 +93,10 @@
 3. Run `auto-patch.bat` (or `auto-patch.ps1`), which will automatically find your XSOverlay installation and apply the patch.
    Alternatively, manual installation steps:
    1. The working folder is `Steam\steamapps\common\XSOverlay\Modules\ApplicationCore`.
-   2. Change the original `XSOverlay.App.dll` to `XSOverlay.App.Original.dll`; do not delete it.
-   3. Drop the `XSOverlay.App.dll` file and `mods` folder into the `XSOverlay\Modules\ApplicationCore` folder.
+   2. Ensure XSOverlay is closed before proceeding.
+   3. Rename the original `XSOverlay.App.dll` to `XSOverlay.App.Original.dll` (**do not delete it**).
+   4. Copy the loader `XSOverlay.App.dll` and the `plugins` folder into `XSOverlay\Modules\ApplicationCore`.
+   5. Copy untrimmed .NET 10 runtime DLLs: `%ProgramFiles%\dotnet\shared\Microsoft.NETCore.App\10.0.*` on your system, copy all `*.dll` files from the latest `10.0.x` folder into `XSOverlay\Modules\ApplicationCore`.
 4. Launch XSOverlay.
 5. Enjoy!
 
@@ -129,8 +131,9 @@ If `Forward Windows Notifications` fails or logs `Windows Notification access de
 
 ## 🔨 Build From Source
 1. Download the repo from [GitHub](https://github.com/chaixshot/xsoverlay-font-changer/archive/refs/heads/main.zip)
-2. Open ***.sln** via [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/)
-3. Build Solution (Ctrl+Shift+B)
+2. Run **setup.bat** to updating repository submodules
+3. Open ***.sln** via [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/)
+4. Build Solution (Ctrl+Shift+B)
 
 ## Other Mods
 - [XSOverlay Font Changer](https://github.com/chaixshot/xsoverlay-font-changer): Change the XSOverlay font to your own lovely one.

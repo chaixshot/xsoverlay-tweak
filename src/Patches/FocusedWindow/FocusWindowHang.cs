@@ -2,8 +2,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.XsoHelper;
 using static xsoverlay_tweak.Patches.FocusedWindow.Utils;
 

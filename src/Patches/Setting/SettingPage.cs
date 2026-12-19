@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.XsoHelper;

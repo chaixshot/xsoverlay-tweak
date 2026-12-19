@@ -8,7 +8,7 @@ using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.UI.Hosting;
 using XSOverlay.XR;
-using xsoverlay_tweak.Utils;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Utils.XsoHelper
 {

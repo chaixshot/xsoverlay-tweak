@@ -1,4 +1,3 @@
-#pragma warning disable CA1416
 using HarmonyLib;
 using System;
 using System.Drawing;
@@ -10,8 +9,8 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using XSOverlay.Graphics;
 using XSOverlay.XR;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.XsoHelper;
 
 namespace xsoverlay_tweak.Patches.Mouse
@@ -292,47 +291,47 @@ namespace xsoverlay_tweak.Patches.Mouse
                     if (AreActionsAndLocalizationsExist(root, paths))
                         continue;
 
-                JsonArray localization = root["localization"] as JsonArray;
-                JsonObject langObject = (localization?.Count > 0 ? localization[0] as JsonObject : null);
+                    JsonArray localization = root["localization"] as JsonArray;
+                    JsonObject langObject = (localization?.Count > 0 ? localization[0] as JsonObject : null);
 
-                bool modified = false;
-                for (int i = 0; i < paths.Length; i++)
-                {
-                    string path = paths[i];
-                    string label = labels[i];
-
-                    if (root["actions"] is JsonArray actionsArr)
+                    bool modified = false;
+                    for (int i = 0; i < paths.Length; i++)
                     {
-                        bool exists = false;
-                        foreach (var node in actionsArr)
+                        string path = paths[i];
+                        string label = labels[i];
+
+                        if (root["actions"] is JsonArray actionsArr)
                         {
-                            if (node is JsonObject obj && obj["name"]?.ToString() == path)
+                            bool exists = false;
+                            foreach (var node in actionsArr)
                             {
-                                exists = true;
-                                break;
+                                if (node is JsonObject obj && obj["name"]?.ToString() == path)
+                                {
+                                    exists = true;
+                                    break;
+                                }
+                            }
+                            if (!exists)
+                            {
+                                actionsArr.Add(new JsonObject
+                                {
+                                    ["name"] = path,
+                                    ["type"] = "boolean",
+                                    ["requirement"] = "optional"
+                                });
+                                modified = true;
                             }
                         }
-                        if (!exists)
+
+                        if (langObject != null && langObject[path] == null)
                         {
-                            actionsArr.Add(new JsonObject
-                            {
-                                ["name"] = path,
-                                ["type"] = "boolean",
-                                ["requirement"] = "optional"
-                            });
+                            langObject[path] = label;
                             modified = true;
                         }
                     }
 
-                    if (langObject != null && langObject[path] == null)
-                    {
-                        langObject[path] = label;
-                        modified = true;
-                    }
-                }
-
-                if (modified)
-                    File.WriteAllText(filePath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                    if (modified)
+                        File.WriteAllText(filePath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
                 }
             }
             catch (Exception ex)

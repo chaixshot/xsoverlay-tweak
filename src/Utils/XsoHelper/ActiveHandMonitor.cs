@@ -3,6 +3,7 @@ using System;
 using System.Reflection;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
 
 namespace xsoverlay_tweak.Utils.XsoHelper

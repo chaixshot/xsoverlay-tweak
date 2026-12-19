@@ -3,7 +3,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
-using XSOverlay.Settings;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Utils.XsoHelper
 {

@@ -1,27 +1,56 @@
-﻿Microsoft Visual Studio Solution File, Format Version 12.00
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.6.11806.211 stable
+VisualStudioVersion = 18.6.11806.211
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "xsoverlay-tweak", "xsoverlay-tweak.csproj", "{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lib.Harmony", "third-party\xsoverlay-plugin-loader\third-party\Harmony\Lib.Harmony\Lib.Harmony.csproj", "{DE9D3761-F5E2-46EA-8CA9-A8ECF52589C0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lib.Harmony.Ref", "third-party\xsoverlay-plugin-loader\third-party\Harmony\Lib.Harmony.Ref\Lib.Harmony.Ref.csproj", "{93530C3F-39BC-4CEB-8D70-C36CE500024D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "xsoverlay-plugin-loader", "third-party\xsoverlay-plugin-loader\xsoverlay-plugin-loader.csproj", "{B7A8C9D1-E2F3-4A5B-6C7D-8E9F0A1B2C3D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
-		Release|Any CPU = Release|Any CPU
 		github-release|Any CPU = github-release|Any CPU
+		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Release|Any CPU.Build.0 = Release|Any CPU
 		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.github-release|Any CPU.ActiveCfg = github-release|Any CPU
 		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.github-release|Any CPU.Build.0 = github-release|Any CPU
+		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9DC2BC9-FEFD-A21A-5BFB-58A86C80D2EA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DE9D3761-F5E2-46EA-8CA9-A8ECF52589C0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DE9D3761-F5E2-46EA-8CA9-A8ECF52589C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DE9D3761-F5E2-46EA-8CA9-A8ECF52589C0}.github-release|Any CPU.ActiveCfg = Release|Any CPU
+		{DE9D3761-F5E2-46EA-8CA9-A8ECF52589C0}.github-release|Any CPU.Build.0 = Release|Any CPU
+		{DE9D3761-F5E2-46EA-8CA9-A8ECF52589C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DE9D3761-F5E2-46EA-8CA9-A8ECF52589C0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{93530C3F-39BC-4CEB-8D70-C36CE500024D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{93530C3F-39BC-4CEB-8D70-C36CE500024D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{93530C3F-39BC-4CEB-8D70-C36CE500024D}.github-release|Any CPU.ActiveCfg = Release|Any CPU
+		{93530C3F-39BC-4CEB-8D70-C36CE500024D}.github-release|Any CPU.Build.0 = Release|Any CPU
+		{93530C3F-39BC-4CEB-8D70-C36CE500024D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{93530C3F-39BC-4CEB-8D70-C36CE500024D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B7A8C9D1-E2F3-4A5B-6C7D-8E9F0A1B2C3D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B7A8C9D1-E2F3-4A5B-6C7D-8E9F0A1B2C3D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B7A8C9D1-E2F3-4A5B-6C7D-8E9F0A1B2C3D}.github-release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7A8C9D1-E2F3-4A5B-6C7D-8E9F0A1B2C3D}.github-release|Any CPU.Build.0 = Release|Any CPU
+		{B7A8C9D1-E2F3-4A5B-6C7D-8E9F0A1B2C3D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7A8C9D1-E2F3-4A5B-6C7D-8E9F0A1B2C3D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {5145B1DE-D7F4-42A7-B962-2C328F50A195}
+	EndGlobalSection
+	GlobalSection(SharedMSBuildProjectFiles) = preSolution
+		third-party\xsoverlay-plugin-loader\third-party\Harmony\Harmony\Harmony.projitems*{93530c3f-39bc-4ceb-8d70-c36ce500024d}*SharedItemsImports = 5
+		third-party\xsoverlay-plugin-loader\third-party\Harmony\Harmony\Harmony.projitems*{de9d3761-f5e2-46ea-8ca9-a8ecf52589c0}*SharedItemsImports = 5
 	EndGlobalSection
 EndGlobal

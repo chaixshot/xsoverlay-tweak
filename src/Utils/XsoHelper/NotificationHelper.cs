@@ -3,6 +3,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Utils.XsoHelper
 {
@@ -85,6 +86,7 @@ namespace xsoverlay_tweak.Utils.XsoHelper
                 }
                 catch (Exception ex)
                 {
+
                     Logger.Error(ex, "Failed to send queued notification.");
                 }
             }

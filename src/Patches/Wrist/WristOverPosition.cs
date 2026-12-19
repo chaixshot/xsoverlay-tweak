@@ -2,9 +2,8 @@ using HarmonyLib;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
-using XSOverlay.Settings;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Wrist
 {

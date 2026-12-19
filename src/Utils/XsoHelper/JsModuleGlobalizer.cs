@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Utils.XsoHelper
 {

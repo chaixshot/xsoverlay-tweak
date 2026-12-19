@@ -5,8 +5,8 @@ using XSOverlay.Capture;
 using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Platform;
 using XSOverlay.XR;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Utils;
 
 namespace xsoverlay_tweak.Patches.Overlay
 {

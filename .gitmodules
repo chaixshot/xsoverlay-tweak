@@ -1,0 +1,3 @@
+[submodule "third-party/xsoverlay-plugin-loader"]
+	path = third-party/xsoverlay-plugin-loader
+	url = https://github.com/chaixshot/xsoverlay-plugin-loader

@@ -8,8 +8,8 @@ using XSOverlay.Overlays.Content;
 using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
+using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Utils;
 using xsoverlay_tweak.Utils.XsoHelper;
 
 namespace xsoverlay_tweak.Patches.WindowToolbar

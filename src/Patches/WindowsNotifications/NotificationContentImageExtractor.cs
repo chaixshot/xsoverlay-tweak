@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Xml.Linq;
-using xsoverlay_tweak.Utils;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Patches.WindowsNotifications
 {

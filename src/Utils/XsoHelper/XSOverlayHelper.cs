@@ -7,7 +7,7 @@ using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.Settings;
 using XSOverlay.XR;
-using xsoverlay_tweak.Utils;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Utils.XsoHelper
 {

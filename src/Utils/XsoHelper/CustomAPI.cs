@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_tweak.Utils.XsoHelper
 {
