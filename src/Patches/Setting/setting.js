@@ -547,6 +547,8 @@ SECTIONS.forEach((s) => {
 
     const secHeader = document.createElement('div');
     secHeader.className = 'page-section-text custom-tweak-header';
+    secHeader.setAttribute('role', 'button');
+    secHeader.dataset.xsoComponent = 'button';
     secHeader.style.cssText = 'cursor:pointer; display:flex; justify-content:space-between; align-items:center; user-select:none; transition:font-weight 0.1s ease, transform 0.1s ease; transform-origin:left center;';
 
     const titleSpan = document.createElement('span');
