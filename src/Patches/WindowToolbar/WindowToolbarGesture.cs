@@ -4,7 +4,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using XSOverlay.Capture;
-using XSOverlay.Overlays.Content;
 using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
@@ -52,64 +51,63 @@ namespace xsoverlay_tweak.Patches.WindowToolbar
             if (!IsEnabled())
                 return;
 
-            IOverlayContent hovered = pointer.Hovered;
-            if (hovered is BrowserOverlay browser && browser == toolbarOverlay)
+            if (pointer.Hovered is not BrowserOverlay browser || browser != toolbarOverlay)
+                return;
+
+            ActionValue scrollAction = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/Scroll", pointer.Hand);
+            if (scrollAction.Active)
             {
-                ActionValue scrollAction = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/Scroll", pointer.Hand);
-                if (scrollAction.Active)
+                float scrollY = scrollAction.Value.Y;
+                bool scrollActiveNow = Math.Abs(scrollY) > 0.4f;
+
+                if (scrollActiveNow && !scrollWasActiveLastFrame)
                 {
-                    float scrollY = scrollAction.Value.Y;
-                    bool scrollActiveNow = Math.Abs(scrollY) > 0.4f;
+                    object captureObj = CaptureField?.GetValue(__instance);
 
-                    if (scrollActiveNow && !scrollWasActiveLastFrame)
+                    if (DesktopsField?.GetValue(__instance) is IDictionary desktops && desktops.Count > 0 && captureObj != null)
                     {
-                        object captureObj = CaptureField?.GetValue(__instance);
-
-                        if (DesktopsField?.GetValue(__instance) is IDictionary desktops && desktops.Count > 0 && captureObj != null)
+                        if (GetSourcesProp(captureObj)?.GetValue(captureObj) is IEnumerable sourcesEnum)
                         {
-                            if (GetSourcesProp(captureObj)?.GetValue(captureObj) is IEnumerable sourcesEnum)
+                            List<CaptureSource> sources = [];
+                            foreach (var s in sourcesEnum)
+                                if (s is CaptureSource cs && (cs.IsApplication || cs.IsDesktop)) sources.Add(cs);
+
+                            if (sources.Count > 1)
                             {
-                                List<CaptureSource> sources = [];
-                                foreach (var s in sourcesEnum)
-                                    if (s is CaptureSource cs && (cs.IsApplication || cs.IsDesktop)) sources.Add(cs);
-
-                                if (sources.Count > 1)
+                                foreach (DictionaryEntry entry in desktops)
                                 {
-                                    foreach (DictionaryEntry entry in desktops)
+                                    object desktopWindow = entry.Value;
+                                    if (desktopWindow != null)
                                     {
-                                        object desktopWindow = entry.Value;
-                                        if (desktopWindow != null)
+                                        CaptureSource currentSource = SourceProp(desktopWindow)?.GetValue(desktopWindow) as CaptureSource;
+
+                                        if (currentSource != null)
                                         {
-                                            CaptureSource currentSource = SourceProp(desktopWindow)?.GetValue(desktopWindow) as CaptureSource;
+                                            int index = sources.FindIndex(s => s.Id == currentSource.Id);
+                                            if (index < 0) index = 0;
 
-                                            if (currentSource != null)
-                                            {
-                                                int index = sources.FindIndex(s => s.Id == currentSource.Id);
-                                                if (index < 0) index = 0;
+                                            if (scrollY > 0)
+                                                index = (index + 1) % sources.Count;
+                                            else
+                                                index = (index - 1 + sources.Count) % sources.Count;
 
-                                                if (scrollY > 0)
-                                                    index = (index + 1) % sources.Count;
-                                                else
-                                                    index = (index - 1 + sources.Count) % sources.Count;
+                                            CaptureSource nextSource = sources[index];
+                                            Logger.Info($"Switching capture window to source ID: {nextSource.Id} ({nextSource.Title})");
 
-                                                CaptureSource nextSource = sources[index];
-                                                Logger.Info($"Switching capture window to source ID: {nextSource.Id} ({nextSource.Title})");
-
-                                                ChangeCaptureMethod(__instance, desktopWindow)?.Invoke(__instance, [desktopWindow, nextSource, true]);
-                                                break;
-                                            }
+                                            ChangeCaptureMethod(__instance, desktopWindow)?.Invoke(__instance, [desktopWindow, nextSource, true]);
+                                            break;
                                         }
                                     }
                                 }
                             }
                         }
                     }
-
-                    scrollWasActiveLastFrame = scrollActiveNow;
                 }
-                else
-                    scrollWasActiveLastFrame = false;
+
+                scrollWasActiveLastFrame = scrollActiveNow;
             }
+            else
+                scrollWasActiveLastFrame = false;
         }
 
         private static bool IsEnabled()

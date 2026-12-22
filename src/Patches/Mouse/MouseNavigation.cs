@@ -8,6 +8,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using XSOverlay.Graphics;
+using XSOverlay.Overlays.Content;
+using XSOverlay.Overlays.Content.Desktop;
+using XSOverlay.Overlays.Interaction;
 using XSOverlay.XR;
 using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
@@ -34,11 +37,14 @@ namespace xsoverlay_tweak.Patches.Mouse
         private const byte VK_RIGHT = 0x27;
         private const uint KEYEVENTF_KEYUP = 0x0002;
 
-        private static long lastTriggerTick;
-        private static bool backLeftPressedLast;
-        private static bool backRightPressedLast;
-        private static bool fwdLeftPressedLast;
-        private static bool fwdRightPressedLast;
+        private static readonly (string ActionPath, TrackedRole Role, Action Navigate)[] NavBindings =
+        [
+            ("/actions/xsoverlay/in/MouseBack", TrackedRole.LeftHand, SimulateBackNavigation),
+            ("/actions/xsoverlay/in/MouseBack", TrackedRole.RightHand, SimulateBackNavigation),
+            ("/actions/xsoverlay/in/MouseForward", TrackedRole.LeftHand, SimulateForwardNavigation),
+            ("/actions/xsoverlay/in/MouseForward", TrackedRole.RightHand, SimulateForwardNavigation),
+        ];
+        private static readonly bool[] NavPressedLast = new bool[NavBindings.Length];
 
         private static bool isLeftArrow;
         private static bool isRightArrow;
@@ -72,68 +78,32 @@ namespace xsoverlay_tweak.Patches.Mouse
             }
         }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "TrackReadouts")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "UpdateCursor")]
         [HarmonyPostfix]
-        public static void CheckMouseNavigationActions()
+        public static void CheckMouseNavigationActions(ControllerPointer pointer)
         {
-            if (!IsEnabled())
+            if (!IsEnabled() || pointer == null)
                 return;
 
-            long now = Environment.TickCount64;
-            if (now - lastTriggerTick < 22)
-                return; // ~45 FPS limit (22ms)
-            lastTriggerTick = now;
+            IOverlayContent target = pointer.Hovered ?? pointer.VisualTarget;
+            if (target is not DesktopOverlay)
+                return;
 
-            // MouseBack Left
-            ActionValue backLeft = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseBack", TrackedRole.LeftHand);
-            if (backLeft.Active)
+            for (int i = 0; i < NavBindings.Length; i++)
             {
-                bool pressed = backLeft.Value.X > 0.5f;
-                if (pressed && !backLeftPressedLast)
-                {
-                    SimulateBackNavigation();
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 7000, XSOverlayHelper.Settings.HapticsStrength);
-                }
-                backLeftPressedLast = pressed;
-            }
+                var (actionPath, role, navigate) = NavBindings[i];
+                ActionValue action = XSOverlayHelper.Runtime.GetAction(actionPath, role);
+                if (!action.Active)
+                    continue;
 
-            // MouseBack Right
-            ActionValue backRight = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseBack", TrackedRole.RightHand);
-            if (backRight.Active)
-            {
-                bool pressed = backRight.Value.X > 0.5f;
-                if (pressed && !backRightPressedLast)
+                bool pressed = action.Value.X > 0.5f;
+                if (pressed && !NavPressedLast[i])
                 {
-                    SimulateBackNavigation();
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 7000, XSOverlayHelper.Settings.HapticsStrength);
+                    navigate();
+                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, role, 7000, XSOverlayHelper.Settings.HapticsStrength);
                 }
-                backRightPressedLast = pressed;
-            }
 
-            // MouseForward Left
-            ActionValue fwdLeft = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseForward", TrackedRole.LeftHand);
-            if (fwdLeft.Active)
-            {
-                bool pressed = fwdLeft.Value.X > 0.5f;
-                if (pressed && !fwdLeftPressedLast)
-                {
-                    SimulateForwardNavigation();
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.LeftHand, 7000, XSOverlayHelper.Settings.HapticsStrength);
-                }
-                fwdLeftPressedLast = pressed;
-            }
-
-            // MouseForward Right
-            ActionValue fwdRight = XSOverlayHelper.Runtime.GetAction("/actions/xsoverlay/in/MouseForward", TrackedRole.RightHand);
-            if (fwdRight.Active)
-            {
-                bool pressed = fwdRight.Value.X > 0.5f;
-                if (pressed && !fwdRightPressedLast)
-                {
-                    SimulateForwardNavigation();
-                    HapticFeedback.Pulse(XSOverlayHelper.Runtime, TrackedRole.RightHand, 7000, XSOverlayHelper.Settings.HapticsStrength);
-                }
-                fwdRightPressedLast = pressed;
+                NavPressedLast[i] = pressed;
             }
         }
 
