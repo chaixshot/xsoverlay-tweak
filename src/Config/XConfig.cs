@@ -99,7 +99,6 @@ namespace xsoverlay_tweak.Config
 
         // Fix
         public static ConfigEntry<bool> CursorJumpFix;
-        public static ConfigEntry<bool> WindowListSafety;
 
         // About
         public static ConfigEntry<bool> UpdateNotification;
@@ -210,7 +209,6 @@ namespace xsoverlay_tweak.Config
 
             // Fix
             CursorJumpFix = cfg.Bind("Fix", "CursorJumpFix", true, "Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.");
-            WindowListSafety = cfg.Bind("Fix", "WindowListSafety", true, "Prevents crashes and unhandled exceptions by suppressing Windows Graphics Capture COMExceptions when querying window lists.");
 
             // About
             UpdateNotification = cfg.Bind("About", "UpdateNotification", true, "Displays a notification when a new version of XSOverlay Tweak is available.");
