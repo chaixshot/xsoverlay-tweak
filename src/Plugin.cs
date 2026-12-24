@@ -17,7 +17,7 @@ namespace xsoverlay_tweak
     {
         public const string PLUGIN_GUID = "xsoverlay_tweak";
         public const string PLUGIN_NAME = "XSOverlay Tweak";
-        public const string PLUGIN_VERSION = "1.4.4";
+        public const string PLUGIN_VERSION = "1.4.5";
     }
 
     [XSOverlayPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
