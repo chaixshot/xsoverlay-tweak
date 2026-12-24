@@ -8,6 +8,7 @@ namespace xsoverlay_tweak.Config
         public static ConfigFile Config { get; private set; }
 
         // Cursor
+        public static ConfigEntry<bool> CursorJumpFix;
         public static ConfigEntry<bool> CursorMovingInteractionFix;
         public static ConfigEntry<bool> CursorOverlayScale;
         public static ConfigEntry<bool> DoubleClickConfirm;
@@ -98,7 +99,6 @@ namespace xsoverlay_tweak.Config
         public static ConfigEntry<bool> WindowToolbarShortcutSwitchWindow;
 
         // Fix
-        public static ConfigEntry<bool> CursorJumpFix;
 
         // About
         public static ConfigEntry<bool> UpdateNotification;
@@ -121,6 +121,7 @@ namespace xsoverlay_tweak.Config
         public static void AllConfig(ConfigFile cfg)
         {
             // Cursor
+            CursorJumpFix = cfg.Bind("Cursor", "CursorJumpFix", true, "Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.");
             CursorMovingInteractionFix = cfg.Bind("Cursor", "CursorMovingInteractionFix", true, "Fixes Windows cursor movement events so hover actions (like taskbar thumbnail previews or system tray dragging) work properly.");
             CursorOverlayScale = cfg.Bind("Cursor", "CursorOverlayScale", true, "Desktop cursor overlay scaling relative to target overlay size and distance.");
             DoubleClickConfirm = cfg.Bind("Cursor", "DoubleClickConfirm", true, "Ensures double-clicking is reliable and precise, using double-click delay settings from XSOverlay and Windows.");
@@ -208,7 +209,6 @@ namespace xsoverlay_tweak.Config
             WindowToolbarShortcutSwitchWindow = cfg.Bind("WindowToolbar", "WindowToolbarShortcutSwitchWindow", true, "Adds a Switch Window (Alt+Tab) button to the Window Toolbar.");
 
             // Fix
-            CursorJumpFix = cfg.Bind("Fix", "CursorJumpFix", true, "Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.");
 
             // About
             UpdateNotification = cfg.Bind("About", "UpdateNotification", true, "Displays a notification when a new version of XSOverlay Tweak is available.");

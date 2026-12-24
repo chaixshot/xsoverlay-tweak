@@ -10,7 +10,7 @@ using xsoverlay_plugin_loader;
 using xsoverlay_tweak.Config;
 using xsoverlay_tweak.Utils.XsoHelper;
 
-namespace xsoverlay_tweak.Patches.Fix
+namespace xsoverlay_tweak.Patches.Cursor
 {
     [HarmonyPatch]
     internal class CursorJumpFix

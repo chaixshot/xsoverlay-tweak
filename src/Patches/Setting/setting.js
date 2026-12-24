@@ -23,6 +23,7 @@ const CONFIG = {
 const SECTIONS = [
     {
         name: 'Cursor', priority: 1, settings: [
+            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorJumpFix', name: '1-Frame Cursor Jump Fix', description: 'Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorMovingInteractionFix', name: 'Cursor Hover Interaction Fix', description: 'Fixes Windows cursor movement events so hover actions (like taskbar thumbnail previews or system tray dragging) work properly.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorOverlayScale', name: 'Desktop Cursor Scaling', description: 'Desktop cursor overlay scaling relative to target overlay size and distance.', default: true },
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.DoubleClickConfirm', name: 'Reliable Double Click', description: 'Ensures double-clicking is reliable and precise, using double-click delay settings from XSOverlay and Windows.', default: true },
@@ -131,11 +132,10 @@ const SECTIONS = [
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.WindowToolbarShortcutSwitchWindow', name: 'Toolbar Switch Window Shortcut (Alt+Tab)', description: 'Adds a Switch Window (Alt+Tab) button to the Window Toolbar.', default: true },
         ]
     },
-    {
-        name: 'Fix', priority: 12, settings: [
-            { type: Ui.ComponentType.Toggle, id: 'XSOverlayTweak.CursorJumpFix', name: '1-Frame Cursor Jump Fix', description: 'Fixes 1-frame cursor jump when switching active hand by pressing the trigger button.', default: true },
-        ]
-    },
+    // {
+    //     name: 'Fix', priority: 12, settings: [
+    //     ]
+    // },
     {
         name: 'About', priority: 13, settings: [
             { type: Ui.ComponentType.Text, description: '<br>Version: <<Version>>' },

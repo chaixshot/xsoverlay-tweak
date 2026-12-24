@@ -143,4 +143,8 @@
     <None Remove="doc\**" />
     <None Remove="third-party\**" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="src\Patches\Fix\" />
+  </ItemGroup>
 </Project>

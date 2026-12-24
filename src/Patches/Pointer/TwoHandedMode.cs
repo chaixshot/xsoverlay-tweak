@@ -7,7 +7,7 @@ using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Overlays.Content.Desktop;
 using XSOverlay.Overlays.Interaction;
 using xsoverlay_tweak.Config;
-using xsoverlay_tweak.Patches.Fix;
+using xsoverlay_tweak.Patches.Cursor;
 
 namespace xsoverlay_tweak.Patches.Pointer
 {
